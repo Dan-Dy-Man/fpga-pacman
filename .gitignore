@@ -1,0 +1,8 @@
+_build/
+build/
+*.bin
+*.asc
+*.vcd
+*.out
+*.log
+.DS_Store
