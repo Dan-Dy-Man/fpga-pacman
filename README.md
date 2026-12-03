@@ -10,7 +10,7 @@
 ES 4 final project. A Pac-Man-style arcade game built in SystemVerilog: arcade joystick in, VGA video out,
 sound through an I2S audio codec.
 
-## Team Spliy
+## Team Split
 Person - Area - Folders / files 
 ------------------------------------------
   Daniel - Audio + joystick input - `rtl/audio/`, `rtl/input/` 
