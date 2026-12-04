@@ -35,4 +35,7 @@ apio test                 # run all *_tb.sv testbenches
 apio format               # auto-format the code 
 apio clean
 
+## Parts
 
+UPduino 3.1 iCE40UP5K FPGA
+Nes Controller 
