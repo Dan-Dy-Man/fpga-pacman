@@ -1,8 +1,7 @@
 ## RULESSSSSSSSSSS REAAD TS 
 1. Never commit directly to `main`. Make a branchm FOR EXAMPLE: `git checkout -b daniel/i2s-tx`
-2. Commit SMALLLL. SMALLLLLL. IF YOU USE CLAUDE SMALLLLLLLL. use the pull requests
-3. A teammate reviews and merges. Pull `main` before starting new work. ESPECIALLLLLLLYYYY IF YOU USEE CLAUUUDEEEE
-4. Stick to the interfaces in `docs/interfaces.md` so the blocks fit together
+2. Commit SMALLLL. SMALLLLLL. use the pull requests
+3. A teammate reviews and merges. Pull `main` before starting new work.
 ## DON"T FORGET THE RULESSS READ THAT^^^^
 
 # FPGA Pac-Man UPduino 3.1 
@@ -35,6 +34,5 @@ apio sim tb/other_tb.sv   # run a different testbench
 apio test                 # run all *_tb.sv testbenches
 apio format               # auto-format the code 
 apio clean
-`apio.ini`                # setup
 
 
