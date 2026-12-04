@@ -1,0 +1,13 @@
+[*] GTKWave display configuration for 'apio sim tb/nes_controller_tb.sv'
+[*] THIS FILE WAS GENERATED AUTOMATICALLY BY APIO.
+[*] DO NOT EDIT IT MANUALLY!
+[*] To customize this file, run 'apio sim tb/nes_controller_tb.sv'
+[*] and save the file from GTKWave.
+
+[*] GTKWave Analyzer v3.4.0 (w)1999-2022 BSI
+
+[*]
+nes_controller_tb.btn[7:0]
+nes_controller_tb.nes_clock
+nes_controller_tb.nes_data
+nes_controller_tb.nes_latch

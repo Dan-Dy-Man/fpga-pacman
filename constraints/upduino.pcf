@@ -1,1 +1,21 @@
-# yup.
+# Pins
+
+
+# NES Controller
+set_io nes_clock 23 
+set_io nes_latch 25
+set_io nes_data 26
+
+# Placeholders so i can test controller. remove what ever you assign and move above this line when used
+set_io clk 35
+set_io vga_hsync 2
+set_io vga_vsync 3
+set_io vga_rgb[0] 4
+set_io vga_rgb[1] 6
+set_io vga_rgb[2] 9
+set_io i2s_bclk 10
+set_io i2s_lrck 11
+set_io i2s_data 12
+set_io led[0] 20
+set_io led[1] 21
+set_io led[2] 18

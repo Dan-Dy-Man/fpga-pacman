@@ -38,5 +38,5 @@ apio clean
 ## Parts
 
 UPduino 3.1 - iCE40UP5K FPGA
-Joystick - PS/2‑style Analog Joystick
+Nes Controller - 
 
