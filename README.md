@@ -37,6 +37,5 @@ apio clean
 
 ## Parts
 
-UPduino 3.1 - iCE40UP5K FPGA
-Nes Controller - 
-
+UPduino 3.1 iCE40UP5K FPGA
+Nes Controller 
