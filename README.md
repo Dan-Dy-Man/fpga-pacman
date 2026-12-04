@@ -1,5 +1,5 @@
 ## RULESSSSSSSSSSS REAAD TS 
-1. Never commit directly to `main`. Make a branchm FOR EXAMPLE: `git checkout -b daniel/i2s-tx`
+1. Never commit directly to `main`. Make a branch FOR EXAMPLE: `git checkout -b daniel/i2s-tx`
 2. Commit SMALLLL. SMALLLLLL. use the pull requests
 3. A teammate reviews and merges. Pull `main` before starting new work.
 ## DON"T FORGET THE RULESSS READ THAT^^^^
