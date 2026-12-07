@@ -15,7 +15,6 @@ module vga_timing_tb;
       .y(y)
   );
   initial begin
-    $dumpfile("build/vga_timing.vcd");
     $dumpvars(0, vga_timing_tb);
     #20000000 $finish;
   end

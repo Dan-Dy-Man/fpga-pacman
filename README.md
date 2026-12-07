@@ -1,13 +1,7 @@
-## RULESSSSSSSSSSS REAAD TS 
-1. Never commit directly to `main`. Make a branch FOR EXAMPLE: `git checkout -b daniel/i2s-tx`
-2. Commit SMALLLL. SMALLLLLL. use the pull requests
-3. A teammate reviews and merges. Pull `main` before starting new work.
-## DON"T FORGET THE RULESSS READ THAT^^^^
-
 # FPGA Pac-Man UPduino 3.1 
 
 ES 4 final project. A Pac-Man-style arcade game built in SystemVerilog: arcade joystick in, VGA video out,
-sound through an I2S audio codec.
+sound using a PWM digital to analog converter through speakers.
 
 ## Team Split
 Person - Area - Folders / files 
@@ -37,5 +31,6 @@ apio clean
 
 ## Parts
 
-UPduino 3.1 iCE40UP5K FPGA
-Nes Controller 
+  UPduino 3.1 iCE40UP5K FPGA
+  Nes Controller
+  Funlogy Speaker FLSS1 
