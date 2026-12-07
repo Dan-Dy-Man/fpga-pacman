@@ -1,0 +1,74 @@
+// ghost_sprites: 8x8 tiles, 1 bit per pixel, one row byte per line, bit 7 = leftmost pixel
+// global tile IDs 0x15-0x1C; local address = (id - 0x15)*8 + row
+// 15 Ghost Body A
+3C
+7E
+FF
+FF
+FF
+FF
+FF
+DB
+// 16 Ghost Body B
+3C
+7E
+FF
+FF
+FF
+FF
+FF
+66
+// 17 Frightened A
+3C
+7E
+DB
+FF
+FF
+D5
+FF
+DB
+// 18 Frightened B
+3C
+7E
+DB
+FF
+FF
+AB
+FF
+66
+// 19 Eyes Right
+00
+00
+36
+36
+00
+00
+00
+00
+// 1A Eyes Left
+00
+00
+6C
+6C
+00
+00
+00
+00
+// 1B Eyes Up
+00
+66
+66
+00
+00
+00
+00
+00
+// 1C Eyes Down
+00
+00
+00
+66
+66
+00
+00
+00

@@ -1,0 +1,128 @@
+// maze_tiles: 8x8 tiles, 1 bit per pixel, one row byte per line, bit 7 = leftmost pixel
+// global tile IDs 0x00-0x0D; local address = (id - 0x00)*8 + row
+// 00 Blank
+00
+00
+00
+00
+00
+00
+00
+00
+// 01 Pellet
+00
+00
+00
+18
+18
+00
+00
+00
+// 02 Power Pellet
+00
+3C
+7E
+7E
+7E
+7E
+3C
+00
+// 03 Ghost Door
+00
+00
+00
+FF
+FF
+00
+00
+00
+// 04 Horiz Wall
+00
+00
+FF
+00
+00
+FF
+00
+00
+// 05 Vert Wall
+24
+24
+24
+24
+24
+24
+24
+24
+// 06 Corner TL
+00
+00
+1F
+20
+20
+27
+24
+24
+// 07 Corner TR
+00
+00
+F8
+04
+04
+E4
+24
+24
+// 08 Corner BL
+24
+24
+27
+20
+20
+1F
+00
+00
+// 09 Corner BR
+24
+24
+E4
+04
+04
+F8
+00
+00
+// 0A Cap Left
+00
+00
+1F
+20
+20
+1F
+00
+00
+// 0B Cap Right
+00
+00
+F8
+04
+04
+F8
+00
+00
+// 0C Cap Top
+00
+00
+18
+24
+24
+24
+24
+24
+// 0D Cap Bottom
+24
+24
+24
+24
+24
+18
+00
+00

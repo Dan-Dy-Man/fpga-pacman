@@ -1,0 +1,65 @@
+// pacman_sprites: 8x8 tiles, 1 bit per pixel, one row byte per line, bit 7 = leftmost pixel
+// global tile IDs 0x0E-0x14; local address = (id - 0x0E)*8 + row
+// 0E Pac Closed
+3C
+7E
+FF
+FF
+FF
+FF
+7E
+3C
+// 0F Pac Half (R)
+3C
+7E
+FE
+F0
+F0
+FE
+7E
+3C
+// 10 Pac Wide (R)
+3C
+7C
+F8
+E0
+E0
+F8
+7C
+3C
+// 11 Die 1
+00
+81
+C3
+E7
+FF
+FF
+7E
+3C
+// 12 Die 2
+00
+00
+00
+81
+C3
+7E
+3C
+00
+// 13 Die 3
+00
+00
+00
+00
+00
+42
+3C
+18
+// 14 Die 4 (Pop)
+00
+42
+24
+00
+24
+42
+00
+00
