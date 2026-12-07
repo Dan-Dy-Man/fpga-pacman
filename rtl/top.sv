@@ -59,7 +59,7 @@ module top (
   assign start_screen_sig = 1'b0;  //  when on Start screen 
 
   logic [19:0] snd_freq;
-  logic [ 3:0] snd_vol;
+  logic [ 5:0] snd_vol;
   logic game_go, snd_busy;
 
   sound_seq u_snd (

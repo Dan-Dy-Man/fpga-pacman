@@ -1,6 +1,6 @@
 // every sound
 module sound_seq #(
-    parameter [3:0] VOL = 4'd6,
+    parameter [5:0] VOL = 4'd6,
     parameter [6:0] GAP_TICKS = 7'd1,
     parameter [17:0] CLKS_PER_TICK = 18'd240000,
     parameter [10:0] IDLE_WAIT_TICKS = 11'd1000,
