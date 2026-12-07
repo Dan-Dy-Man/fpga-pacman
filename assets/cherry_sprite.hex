@@ -1,0 +1,11 @@
+// cherry_sprite: 8x8 tiles, 1 bit per pixel, one row byte per line, bit 7 = leftmost pixel
+// global tile IDs 0x36-0x36; local address = (id - 0x36)*8 + row
+// 36 Cherry
+0E
+10
+24
+66
+EE
+EE
+66
+00
