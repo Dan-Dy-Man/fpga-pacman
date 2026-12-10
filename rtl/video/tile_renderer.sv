@@ -1,69 +1,74 @@
 // Angel
-// Angel
-// Tile renderer: draws the maze from David's maze_map without a frame buffer.
+// Tile renderer: draws the 28 x 36 tile screen from David's maze_map, no frame buffer.
 //
-// Screen = 640x480 VGA, every game pixel is 2x2 VGA pixels -> 320x240 game
-// pixels = 40 x 30 tiles of 8x8.  The maze is drawn with its tile (0,0) at
-// screen tile (MAZE_X0, MAZE_Y0); outside the maze the output is 0 (black).
+// Input is the game pixel from screen_scaler (gx 0..223, gy 0..287).
+// Pipeline (counted from the clock where gx / gy / on are valid):
+//   +0  tile_x = gx / 8, tile_y = gy / 8      -> maze_map render port
+//   +1  tile_idx comes back (maze_map has 1 clock latency) -> art_rom
+//   +2  art row byte comes back; pick the pixel's bit; color by tile ID
+// So rgb is valid 2 clocks after gx / gy.
 //
-// Pipeline (all registered, follows the scan):
-//   clock 0: x,y        -> tile_x, tile_y        (to maze_map)
-//   clock 1: tile_idx   -> tile bitmap ROM        (maze_map answers 1 clock later)
-//   clock 2: pix        =  2-bit color index of this pixel, 0..3
-//
-// Tile bitmap file (Joey's art): one value 0..3 per line, address =
-//   {tile_idx, row[2:0], col[2:0]}  -> 64 lines per tile, row 0 = top, col 0 = left.
-/* verilator lint_off UNUSEDSIGNAL */
+// Art is 1 bit per pixel; the color comes from the tile ID (palette below).
+// tile_idx 0x00 = blank, IDs >= 0x40 draw nothing.
 module tile_renderer #(
-    parameter TILE_FILE = "",      // e.g. "assets/tiles.hex"
-    parameter int TILE_BITS = 7,   // 2^7 = 128 different tiles (uses tile_idx[6:0])
-    parameter int MAZE_X0 = 6,     // screen column of maze column 0  (0..39)
-    parameter int MAZE_Y0 = 0,     // screen row of maze row 0         (0..29)
-    parameter int MAZE_COLS = 28,
-    parameter int MAZE_ROWS = 30
+    parameter logic [2:0] DOT_RGB  = 3'b111,  // pellets + power pellets
+    parameter logic [2:0] DOOR_RGB = 3'b101,  // ghost door (magenta)
+    parameter logic [2:0] TEXT_RGB = 3'b111,  // font tiles
+    parameter logic [2:0] FRUIT_RGB = 3'b100, // cherry
+    parameter logic [2:0] OTHER_RGB = 3'b110  // anything else (sprite art used as a tile)
 ) (
     input  logic       clk_pix,
-    input  logic [9:0] x,         // from vga_timing
-    input  logic [9:0] y,
-    output logic [4:0] tile_x,    // to maze_map
-    output logic [5:0] tile_y,
+    input  logic [7:0] gx,        // from screen_scaler
+    input  logic [8:0] gy,
+    input  logic       on,
+    output logic [4:0] tile_x,    // to maze_map  (screen tile column 0..27)
+    output logic [5:0] tile_y,    //              (screen tile row    0..35)
     input  logic [7:0] tile_idx,  // from maze_map, 1 clock after tile_x / tile_y
-    output logic [1:0] pix        // 2 clocks after x / y
+    input  logic [2:0] wall_rgb,  // wall color (an input so it can flash at level end)
+    output logic [2:0] rgb        // 3'b000 = nothing here, 2 clocks after gx / gy
 );
-  // ---- clock 0: which maze tile is under this pixel? ----
-  logic [5:0] scr_col, scr_row;  // screen tile 0..39 / 0..29 (more in blanking)
-  logic       in_maze0;
-  assign scr_col  = x[9:4];  // VGA pixel / 2 (game pixel) / 8 (tile)
-  assign scr_row  = y[9:4];
-  logic [5:0] mcol, mrow;  // position inside the maze (wraps to a big number left/above it)
-  assign mcol     = scr_col - 6'(MAZE_X0);
-  assign mrow     = scr_row - 6'(MAZE_Y0);
-  assign in_maze0 = (mcol < 6'(MAZE_COLS)) && (mrow < 6'(MAZE_ROWS));
-  assign tile_x   = in_maze0 ? mcol[4:0] : 5'd0;
-  assign tile_y   = in_maze0 ? mrow : 6'd0;
+  // ---- +0 ----
+  assign tile_x = gx[7:3];
+  assign tile_y = gy[8:3];
 
-  // ---- clock 1: tile_idx is back; read the pixel from the bitmap ROM ----
-  logic [2:0] row1, col1;  // pixel inside the 8x8 tile
-  logic       in_maze1, in_maze2;
+  // ---- +1 ----
+  logic [2:0] row1, col1;
+  logic       on1;
   always_ff @(posedge clk_pix) begin
-    row1     <= y[3:1];
-    col1     <= x[3:1];
-    in_maze1 <= in_maze0;
-    in_maze2 <= in_maze1;
+    row1 <= gy[2:0];
+    col1 <= gx[2:0];
+    on1  <= on;
   end
 
-  logic [1:0] rom[0:2**(TILE_BITS+6)-1];
-  initial if (TILE_FILE != "") $readmemh(TILE_FILE, rom);
+  logic [7:0] bits2;
+  art_rom u_rom (
+      .clk_pix(clk_pix),
+      .id(tile_idx[5:0]),
+      .row(row1),
+      .bits(bits2)
+  );
 
-  logic [1:0] rom_q;
-  always_ff @(posedge clk_pix) rom_q <= rom[{tile_idx[TILE_BITS-1:0], row1, col1}];
+  // ---- +2 ----
+  logic [7:0] id2;
+  logic [2:0] col2;
+  logic       on2;
+  always_ff @(posedge clk_pix) begin
+    id2  <= tile_idx;
+    col2 <= col1;
+    on2  <= on1;
+  end
 
-  // ---- clock 2 ----
-  assign pix = in_maze2 ? rom_q : 2'd0;
+  function automatic logic [2:0] tile_color(input logic [7:0] id);
+    if (id == 8'h00 || id >= 8'h40) tile_color = 3'b000;
+    else if (id <= 8'h02) tile_color = DOT_RGB;
+    else if (id == 8'h03) tile_color = DOOR_RGB;
+    else if (id <= 8'h0D) tile_color = wall_rgb;
+    else if (id >= 8'h1D && id <= 8'h35) tile_color = TEXT_RGB;
+    else if (id == 8'h36) tile_color = FRUIT_RGB;
+    else tile_color = OTHER_RGB;
+  endfunction
 
-  // x[0], y[0]: each game pixel is 2x2 VGA pixels, so bit 0 is not needed.
-  // tile_idx[7]: only used when TILE_BITS = 8.
-  logic unused_ok;
-  assign unused_ok = &{1'b0, x[0], y[0], tile_idx};
+  logic px;
+  assign px  = bits2[3'd7-col2];  // bit 7 = leftmost
+  assign rgb = (on2 && px) ? tile_color(id2) : 3'b000;
 endmodule
-/* verilator lint_on UNUSEDSIGNAL */
