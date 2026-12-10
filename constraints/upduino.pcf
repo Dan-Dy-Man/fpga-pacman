@@ -8,16 +8,18 @@ set_io nes_data 26
 set_io audio_l 18
 set_io audio_r 19
 
+# VGA - Angel  (vga_rgb = {R, G, B})
+set_io vga_hsync 2
+set_io vga_vsync 46
+set_io vga_rgb[0] 47  # blue
+set_io vga_rgb[1] 45  # green
+set_io vga_rgb[2] 3   # red
+
 # remove what ever you assign and move above this line when used
 # Make sure you are looking at the actual FPGA When you assign pins and move them above this
 # Want the actual process of wiring everything up to be smooth, the numbers are NOT chronological on the 
 # actual FPGA
-set_io clk 35
-set_io vga_hsync 2
-set_io vga_vsync 3
-set_io vga_rgb[0] 4
-set_io vga_rgb[1] 6
-set_io vga_rgb[2] 9
+
 set_io led[0] 20
 set_io led[1] 21
 set_io led[2] 10

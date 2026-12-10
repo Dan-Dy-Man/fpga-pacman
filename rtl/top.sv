@@ -2,7 +2,6 @@
 // change if needed I just included everything that I think 
 // would be used, everything from the proposal
 module top (
-    input logic clk,  // I don't need this no more angel, if you don't use it angel delete. - Daniel
     output logic vga_hsync,
     vga_vsync,  // video
     output logic [2:0] vga_rgb,
@@ -104,4 +103,69 @@ module top (
   assign audio_l = audio_pwm;
   assign audio_r = audio_pwm;
 
+ // ---------------- Video - Angel ----------------
+  // pixel clock (25.125 MHz) + video reset
+  logic clk_pix, pix_locked, pix_rst;
+  pix_clock u_pix (
+      .clk48  (clk48),
+      .clk_pix(clk_pix),
+      .locked (pix_locked),
+      .rst    (pix_rst)
+  );
+
+  // maze_map (David) - runs on clk_pix so the video can read it.
+  // Game port (q_*, clear_*, restore) tied off until movement / game_fsm use it.
+  logic [4:0] maze_tile_x;
+  logic [5:0] maze_tile_y;
+  logic [7:0] maze_tile_idx;
+  maze_map u_maze (
+      .clk(clk_pix),
+      .tile_x(maze_tile_x), .tile_y(maze_tile_y), .tile_idx(maze_tile_idx),
+      .q_x(5'd0), .q_y(5'd0), .q_tile(), .q_wall(), .q_door(), .q_pellet(), .q_power(),
+      .clear_en(1'b0), .clear_x(5'd0), .clear_y(5'd0),
+      .restore(1'b0), .busy(), .pellets_left(), .all_clear()
+  );
+
+  // sprites: TEMPORARY until game logic exists - Pac-Man parked at maze (13,23).
+  // Joey / David: replace these assigns with the real Pac-Man and ghost positions.
+  logic [4:0]      spr_en;
+  logic [4:0][7:0] spr_x;
+  logic [4:0][8:0] spr_y;
+  logic [4:0][5:0] spr_tile, spr_eyes_tile;
+  logic [4:0][2:0] spr_orient, spr_rgb;
+  logic [4:0]      spr_eyes_en;
+  assign spr_en        = 5'b00001;
+  assign spr_x         = {4'b0, 8'd104};       // 8 * 13
+  assign spr_y         = {4'b0, 9'd208};       // 8 * (23 + 3)
+  assign spr_tile      = {4'b0, 6'h10};        // Pac-Man, mouth open
+  assign spr_orient    = '0;
+  assign spr_rgb       = {{4{3'b000}}, 3'b110};  // yellow
+  assign spr_eyes_en   = '0;
+  assign spr_eyes_tile = '0;
+
+  logic frame_start;
+  video_top u_video (
+      .clk_pix      (clk_pix),
+      .rst          (pix_rst),
+      .maze_tile_x  (maze_tile_x),
+      .maze_tile_y  (maze_tile_y),
+      .maze_tile_idx(maze_tile_idx),
+      .spr_en       (spr_en),
+      .spr_x        (spr_x),
+      .spr_y        (spr_y),
+      .spr_tile     (spr_tile),
+      .spr_orient   (spr_orient),
+      .spr_rgb      (spr_rgb),
+      .spr_eyes_en  (spr_eyes_en),
+      .spr_eyes_tile(spr_eyes_tile),
+      .wall_rgb     (3'b001),
+      .frame_start  (frame_start),
+      .vga_hsync    (vga_hsync),
+      .vga_vsync    (vga_vsync),
+      .vga_rgb      (vga_rgb),
+      .vga_active   ()
+  );
+  // ---------------- end Video - Angel ----------------
+
 endmodule
+
