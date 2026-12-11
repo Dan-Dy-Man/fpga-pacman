@@ -19,13 +19,19 @@ module nes_controller #(
   assign NESclk   = counter[8];
   assign NEScount = counter[19:9];
 
+  // NEScount in 1..8 using equality checks (no carry chain)
+  logic in_win, is_last;
+  assign in_win  = (NEScount[10:4] == 7'd0) &&
+                   ((!NEScount[3] && (NEScount[2:0] != 3'd0)) || (NEScount[3:0] == 4'd8));
+  assign is_last = (NEScount == 11'd8);
+
   initial begin
     nes_latch = 1'b0;
     nes_clock = 1'b0;
   end
   always_ff @(posedge clk) begin
     nes_latch <= (NEScount == 11'd0);
-    nes_clock <= NESclk && (NEScount >= 11'd1) && (NEScount <= 11'd8);
+    nes_clock <= NESclk && in_win;
   end
 
   logic d1, d2;
@@ -38,18 +44,22 @@ module nes_controller #(
     d2 <= d1;
   end
 
-  logic sample_pt;
+  // Registered sample_pt and last_pt keep compare logic off shift/raw CEN
+  logic sample_pt, last_pt;
   logic [7:0] shift, raw;
-  assign sample_pt = (counter[8:0] == 9'd255) && (NEScount >= 11'd1) && (NEScount <= 11'd8);
 
   initial begin
-    shift = '0;
-    raw   = '0;
+    sample_pt = 1'b0;
+    last_pt   = 1'b0;
+    shift     = '0;
+    raw       = '0;
   end
   always_ff @(posedge clk) begin
+    sample_pt <= (counter[8:0] == 9'd254) && in_win;
+    last_pt   <= is_last;
     if (sample_pt) begin
       shift <= {shift[6:0], d2};
-      if (NEScount == 11'd8) raw <= {shift[6:0], d2};
+      if (last_pt) raw <= {shift[6:0], d2};
     end
   end
 

@@ -13,7 +13,7 @@ set_io vga_hsync 2
 set_io vga_vsync 46
 set_io vga_rgb[0] 47  # blue
 set_io vga_rgb[1] 45  # green
-set_io vga_rgb[2] 3   # red
+set_io vga_rgb[2] 48  # red
 
 # remove what ever you assign and move above this line when used
 # Make sure you are looking at the actual FPGA When you assign pins and move them above this
