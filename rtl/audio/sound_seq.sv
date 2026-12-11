@@ -1,29 +1,29 @@
 // every sound
 module sound_seq #(
-    parameter [5:0] VOL = 4'd6,
-    parameter [6:0] GAP_TICKS = 7'd1,
-    parameter [17:0] CLKS_PER_TICK = 18'd240000,
-    parameter [10:0] IDLE_WAIT_TICKS = 11'd1000,
+    parameter [ 3:0] VOL              = 4'd6,
+    parameter [ 6:0] GAP_TICKS        = 7'd1,
+    parameter [17:0] CLKS_PER_TICK    = 18'd240000,
+    parameter [10:0] IDLE_WAIT_TICKS  = 11'd1000,
     parameter [10:0] INTER_WAIT_TICKS = 11'd1000,
-    parameter [10:0] LOOP_WAIT_TICKS = 11'd1000
+    parameter [10:0] LOOP_WAIT_TICKS  = 11'd1000
 ) (
-    input logic clk,
-    input logic [7:0] btn,
-    input logic ev_death,  // game_fsm on death
-    input logic ev_eat_ghost,  // game_fsm on eating ghost
-    input logic ev_win,  // game_fsm on winnning
-    input logic power_pellet,  // power pellet mode
-    input logic start_screen,  // after game over, or just starting screen
+    input  logic        clk,
+    input  logic [ 7:0] btn,
+    input  logic        ev_death,      // game_fsm on death
+    input  logic        ev_eat_ghost,  // game_fsm on eating ghost
+    input  logic        ev_win,        // game_fsm on winning
+    input  logic        power_pellet,  // power pellet mode
+    input  logic        start_screen,  // after game over, or just starting screen
     output logic [19:0] freq_word,
-    output logic [3:0] volume,
-    output logic game_go,  // when the start jingle finishes
-    output logic busy
+    output logic [ 3:0] volume,
+    output logic        game_go,       // when the start jingle finishes
+    output logic        busy
 );
   localparam [0:0] MORE = 1'b0, LAST = 1'b1;
   localparam [0:0] DN = 1'b0, UP = 1'b1;
   localparam [0:0] SLOW = 1'b0, FAST = 1'b1;
 
-  // the start address
+  // start addresses (always even, 2 words per event)
   localparam [8:0] PC_UP        = 9'd0,
                    PC_DOWN      = 9'd2,
                    PC_LEFT      = 9'd4,
@@ -37,24 +37,24 @@ module sound_seq #(
                    PC_EAT_GHOST = 9'd286,
                    PC_WIN       = 9'd294;
 
-  // ROM
+  // Synchronous EBR ROM (2x SB_RAM40_4K)
   logic [15:0] rom_lead[0:511];
 
   integer i;
   initial begin
     for (i = 0; i < 512; i = i + 1) rom_lead[i] = 16'd0;
 
-    // for the directions
+    // Direction beeps
     rom_lead[0]   = 16'd4384;
-    rom_lead[1]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};  // up 
+    rom_lead[1]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};
     rom_lead[2]   = 16'd2192;
-    rom_lead[3]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};  // down 
+    rom_lead[3]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};
     rom_lead[4]   = 16'd2926;
-    rom_lead[5]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};  // left 
+    rom_lead[5]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};
     rom_lead[6]   = 16'd3687;
-    rom_lead[7]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};  // right 
+    rom_lead[7]   = {1'b0, SLOW, DN, 6'd0, 6'd18, LAST};
 
-    // waka waka, collecting dots
+    // A: waka
     rom_lead[8]   = 16'd2461;
     rom_lead[9]   = {1'b0, SLOW, DN, 6'd0, 6'd11, MORE};
     rom_lead[10]  = 16'd3687;
@@ -64,7 +64,7 @@ module sound_seq #(
     rom_lead[14]  = 16'd3687;
     rom_lead[15]  = {1'b0, SLOW, DN, 6'd0, 6'd11, LAST};
 
-    // rise
+    // B: rising sweep
     rom_lead[16]  = 16'd2926;
     rom_lead[17]  = {1'b0, SLOW, DN, 6'd0, 6'd9, MORE};
     rom_lead[18]  = 16'd3285;
@@ -76,7 +76,7 @@ module sound_seq #(
     rom_lead[24]  = 16'd5852;
     rom_lead[25]  = {1'b0, SLOW, DN, 6'd0, 6'd9, LAST};
 
-    // on death, used on select button too
+    // Death sound (ev_death or Select)
     rom_lead[26]  = 16'd5033;
     rom_lead[27]  = {1'b0, SLOW, DN, 6'd45, 6'd40, MORE};
     rom_lead[28]  = 16'd0;
@@ -104,7 +104,7 @@ module sound_seq #(
     rom_lead[50]  = 16'd8389;
     rom_lead[51]  = {1'b0, SLOW, DN, 6'd0, 6'd8, LAST};
 
-    // The INTROO
+    // Track 1: 1980 Arcade Pac-Man Intro (853 ticks = 4.265 s)
     rom_lead[52]  = 16'd2762;
     rom_lead[53]  = {1'b0, SLOW, DN, 6'd0, 6'd13, MORE};
     rom_lead[54]  = 16'd0;
@@ -212,7 +212,7 @@ module sound_seq #(
     rom_lead[156] = 16'd0;
     rom_lead[157] = {1'b0, SLOW, DN, 6'd0, 6'd26, LAST};
 
-    // between levels song
+    // Track 2: 1980 Arcade Pac-Man Intermission (1067 ticks = 5.335 s)
     rom_lead[158] = 16'd1741;
     rom_lead[159] = {1'b0, SLOW, DN, 6'd0, 6'd7, MORE};
     rom_lead[160] = 16'd1846;
@@ -338,13 +338,13 @@ module sound_seq #(
     rom_lead[280] = 16'd0;
     rom_lead[281] = {1'b0, SLOW, DN, 6'd0, 6'd27, LAST};
 
-    // power pellet
+    // Power Pellet siren (loops while power_pellet == 1)
     rom_lead[282] = 16'd1700;
     rom_lead[283] = {1'b0, FAST, UP, 6'd35, 6'd19, MORE};
     rom_lead[284] = 16'd4360;
     rom_lead[285] = {1'b0, FAST, DN, 6'd35, 6'd19, LAST};
 
-    // eat the ghost
+    // Eat Ghost
     rom_lead[286] = 16'd1300;
     rom_lead[287] = {1'b0, FAST, UP, 6'd20, 6'd26, MORE};
     rom_lead[288] = 16'd2400;
@@ -352,9 +352,9 @@ module sound_seq #(
     rom_lead[290] = 16'd3800;
     rom_lead[291] = {1'b0, FAST, UP, 6'd30, 6'd32, MORE};
     rom_lead[292] = 16'd7640;
-    rom_lead[293] = {1'b0, SLOW, DN, 6'd0, 6'd6, LAST};  //  chirp
+    rom_lead[293] = {1'b0, SLOW, DN, 6'd0, 6'd6, LAST};
 
-    // Pac Man WINS
+    // Win / Stage Clear fanfare
     rom_lead[294] = 16'd2762;
     rom_lead[295] = {1'b0, SLOW, DN, 6'd0, 6'd14, MORE};
     rom_lead[296] = 16'd3483;
@@ -375,9 +375,10 @@ module sound_seq #(
     rom_lead[311] = {1'b0, SLOW, DN, 6'd0, 6'd48, LAST};
   end
 
-
+  // 5 ms time base
   localparam [17:0] DIV_MAX    = CLKS_PER_TICK - 18'd1;
   localparam [ 6:0] GAP_PLUS_1 = GAP_TICKS + 7'd1;
+  localparam [ 6:0] GAP_PLUS_2 = GAP_TICKS + 7'd2;
 
   logic [17:0] div;
   logic        tick;
@@ -395,19 +396,43 @@ module sound_seq #(
     end
   end
 
+  // FSM states
+  localparam [2:0] S_IDLE   = 3'd0,
+                   S_FETCH0 = 3'd1,
+                   S_FETCH1 = 3'd2,
+                   S_LOAD   = 3'd3,
+                   S_PREP   = 3'd4,
+                   S_PLAY   = 3'd5;
+
+  localparam [2:0] C_OFF        = 3'd0,
+                   C_INTRO      = 3'd1,
+                   C_WAIT_INTER = 3'd2,
+                   C_INTER      = 3'd3,
+                   C_WAIT_LOOP  = 3'd4;
+
+  localparam [1:0] T_RUN = 2'd0, T_IDLE = 2'd1, T_INTER = 2'd2, T_LOOP = 2'd3;
+
+  logic [2:0] state, cycle_mode;
+  logic in_cycle;
+  logic is_start, is_power;
+
+  // Stage 0: registered edge detect and priority encode
   logic [7:0] prev_btn, fresh;
   logic prev_death, death_edge;
   logic prev_eat, eat_edge;
   logic prev_win, win_edge;
   logic prev_start_screen, boot_done, enter_start_r;
-  logic any_btn_r, power_r;
-  logic req_valid, req_is_start, req_high_prio;
+  logic any_btn_r, power_r, power_fall;
+  logic start_req, req_is_start;
   logic [8:0] req_pc;
 
+  logic any_req_n, high_req_n;
   assign fresh      = btn & ~prev_btn;
   assign death_edge = ev_death & ~prev_death;
   assign eat_edge   = ev_eat_ghost & ~prev_eat;
   assign win_edge   = ev_win & ~prev_win;
+  assign any_req_n  = death_edge || win_edge || eat_edge || (|fresh);
+  assign high_req_n = death_edge || win_edge || eat_edge || fresh[5];
 
   initial begin
     prev_btn          = 8'd0;
@@ -419,26 +444,26 @@ module sound_seq #(
     enter_start_r     = 1'b0;
     any_btn_r         = 1'b0;
     power_r           = 1'b0;
-    req_valid         = 1'b0;
+    power_fall        = 1'b0;
+    start_req         = 1'b0;
     req_is_start      = 1'b0;
-    req_high_prio     = 1'b0;
     req_pc            = 9'd0;
   end
 
   always_ff @(posedge clk) begin
-    prev_btn          <= btn;
-    prev_death        <= ev_death;
-    prev_eat          <= ev_eat_ghost;
-    prev_win          <= ev_win;
+    prev_btn <= btn;
+    prev_death <= ev_death;
+    prev_eat <= ev_eat_ghost;
+    prev_win <= ev_win;
     prev_start_screen <= start_screen;
-    boot_done         <= 1'b1;
-    enter_start_r     <= (!boot_done) || (start_screen && !prev_start_screen);
-    any_btn_r         <= |btn;
-    power_r           <= power_pellet;
+    boot_done <= 1'b1;
+    enter_start_r     <= ((!boot_done) || (start_screen && !prev_start_screen)) && !(|btn) && !power_pellet;
+    any_btn_r <= |btn;
+    power_r <= power_pellet;
+    power_fall <= power_r && !power_pellet;
 
-    req_valid         <= death_edge || win_edge || eat_edge || (|fresh);
-    req_high_prio     <= death_edge || win_edge || eat_edge || fresh[5];
-    req_is_start      <= !(death_edge || win_edge || eat_edge) && fresh[4];
+    start_req <= any_req_n && (high_req_n || !((state != S_IDLE) && is_start));
+    req_is_start <= !(death_edge || win_edge || eat_edge) && fresh[4];
 
     if (death_edge) req_pc <= PC_DEATH;
     else if (win_edge) req_pc <= PC_WIN;
@@ -453,45 +478,67 @@ module sound_seq #(
     else req_pc <= PC_RIGHT;
   end
 
-  // FSM states
-  localparam [2:0] S_IDLE = 3'd0, S_FETCH0 = 3'd1, S_FETCH1 = 3'd2, S_LOAD = 3'd3, S_PLAY = 3'd4;
-
-  localparam [2:0] C_OFF        = 3'd0,
-                   C_INTRO      = 3'd1,
-                   C_WAIT_INTER = 3'd2,
-                   C_INTER      = 3'd3,
-                   C_WAIT_LOOP  = 3'd4;
-
-  logic [2:0] state, cycle_mode;
+  // Synchronous EBR read
   logic [8:0] pc, lead_raddr;
   logic [15:0] lead_rdata;
 
-  logic is_start, is_power;
-  logic [13:0] cur;
-  logic [ 7:0] slide_step;
-  logic        slide_up;
-  logic [ 5:0] rem;
-  logic        rem_one;
-  logic last_note, is_rest, vol_on;
-  logic [10:0] tmr;
-  logic        tmr_done;
-
   assign lead_raddr = {pc[8:1], (state == S_FETCH1)};
+  always_ff @(posedge clk) lead_rdata <= rom_lead[lead_raddr];
 
+  // Pipelined pitch slide (pure 14-bit add/sub into register, no saturation mux)
+  logic [13:0] cur, cur_nx_r;
+  logic [7:0] slide_step;
+  logic       slide_up;
+
+  initial cur_nx_r = 14'd0;
   always_ff @(posedge clk) begin
-    lead_rdata <= rom_lead[lead_raddr];
+    cur_nx_r <= slide_up ? (cur + {6'd0, slide_step}) : (cur - {6'd0, slide_step});
   end
 
-  logic [14:0] cur_next;
-  assign cur_next = slide_up ? ({1'b0, cur} + {7'd0, slide_step})
-                             : ({1'b0, cur} - {7'd0, slide_step});
+  // Decoupled 11-bit idle/buffer timer
+  logic [ 1:0] tmr_cmd;
+  logic [10:0] tmr;
+  logic        tmr_done;
+  logic        tmr_run;
 
-  logic start_req;
-  assign start_req = req_valid && (req_high_prio || !((state != S_IDLE) && is_start));
+  assign tmr_run = (state == S_IDLE) && !power_r && !(any_btn_r && !in_cycle);
+
+  initial begin
+    tmr      = IDLE_WAIT_TICKS;
+    tmr_done = 1'b0;
+  end
+
+  always_ff @(posedge clk) begin
+    if (tmr_cmd == T_IDLE) begin
+      tmr      <= IDLE_WAIT_TICKS;
+      tmr_done <= 1'b0;
+    end else if (tmr_cmd == T_INTER) begin
+      tmr      <= INTER_WAIT_TICKS;
+      tmr_done <= 1'b0;
+    end else if (tmr_cmd == T_LOOP) begin
+      tmr      <= LOOP_WAIT_TICKS;
+      tmr_done <= 1'b0;
+    end else if (tick && tmr_run) begin
+      if (tmr_done) begin
+        tmr      <= IDLE_WAIT_TICKS;
+        tmr_done <= 1'b0;
+      end else begin
+        tmr      <= tmr - 11'd1;
+        tmr_done <= (tmr <= 11'd2);
+      end
+    end
+  end
+
+  // Main player FSM
+  logic [5:0] rem;
+  logic rem_one, rem_gap;
+  logic last_note, is_rest, vol_on;
 
   initial begin
     state      = S_IDLE;
     cycle_mode = C_OFF;
+    in_cycle   = 1'b0;
+    tmr_cmd    = T_RUN;
     pc         = 9'd0;
     is_start   = 1'b0;
     is_power   = 1'b0;
@@ -500,44 +547,42 @@ module sound_seq #(
     slide_up   = 1'b0;
     rem        = 6'd0;
     rem_one    = 1'b0;
+    rem_gap    = 1'b0;
     last_note  = 1'b0;
     is_rest    = 1'b1;
     vol_on     = 1'b0;
-    tmr        = IDLE_WAIT_TICKS;
-    tmr_done   = 1'b0;
     game_go    = 1'b0;
   end
 
   always_ff @(posedge clk) begin
     game_go <= 1'b0;
+    tmr_cmd <= T_RUN;
 
     if (start_req) begin
       cycle_mode <= C_OFF;
-      tmr        <= IDLE_WAIT_TICKS;
-      tmr_done   <= 1'b0;
+      in_cycle   <= 1'b0;
+      tmr_cmd    <= T_IDLE;
       pc         <= req_pc;
       is_start   <= req_is_start;
       is_power   <= 1'b0;
       vol_on     <= 1'b0;
       state      <= S_FETCH0;
-    end else if (is_power && !power_r) begin
-      // Power pellet ends
+    end else if (is_power && power_fall) begin
       is_power <= 1'b0;
       vol_on   <= 1'b0;
       state    <= S_IDLE;
-      tmr      <= IDLE_WAIT_TICKS;
-      tmr_done <= 1'b0;
-    end else if ((any_btn_r || power_r) && (cycle_mode != C_OFF)) begin
+      tmr_cmd  <= T_IDLE;
+    end else if ((any_btn_r || power_r) && in_cycle) begin
       cycle_mode <= C_OFF;
-      tmr        <= IDLE_WAIT_TICKS;
-      tmr_done   <= 1'b0;
+      in_cycle   <= 1'b0;
+      tmr_cmd    <= T_IDLE;
       is_power   <= 1'b0;
       vol_on     <= 1'b0;
       state      <= S_IDLE;
-    end else if (enter_start_r && !any_btn_r && !power_r) begin
+    end else if (enter_start_r) begin
       cycle_mode <= C_INTRO;
-      tmr        <= IDLE_WAIT_TICKS;
-      tmr_done   <= 1'b0;
+      in_cycle   <= 1'b1;
+      tmr_cmd    <= T_IDLE;
       is_start   <= 1'b0;
       is_power   <= 1'b0;
       pc         <= PC_INTRO;
@@ -548,34 +593,27 @@ module sound_seq #(
         S_IDLE: begin
           vol_on <= 1'b0;
           if (power_r) begin
-            // Start or loop power-pellet siren whenever idle during power-pellet mode
             cycle_mode <= C_OFF;
-            tmr        <= IDLE_WAIT_TICKS;
-            tmr_done   <= 1'b0;
+            in_cycle   <= 1'b0;
+            tmr_cmd    <= T_IDLE;
             is_start   <= 1'b0;
             is_power   <= 1'b1;
             pc         <= PC_POWER;
             state      <= S_FETCH0;
-          end else if ((cycle_mode == C_OFF) && any_btn_r) begin
-            tmr      <= IDLE_WAIT_TICKS;
-            tmr_done <= 1'b0;
-          end else if (tick) begin
-            if (tmr_done) begin
-              tmr      <= IDLE_WAIT_TICKS;
-              tmr_done <= 1'b0;
-              is_power <= 1'b0;
-              if (cycle_mode == C_WAIT_INTER) begin
-                cycle_mode <= C_INTER;
-                pc         <= PC_INTER;
-                state      <= S_FETCH0;
-              end else begin
-                cycle_mode <= C_INTRO;
-                pc         <= PC_INTRO;
-                state      <= S_FETCH0;
-              end
+          end else if (!in_cycle && any_btn_r) begin
+            tmr_cmd <= T_IDLE;
+          end else if (tick && tmr_done) begin
+            tmr_cmd  <= T_IDLE;
+            is_power <= 1'b0;
+            in_cycle <= 1'b1;
+            if (cycle_mode == C_WAIT_INTER) begin
+              cycle_mode <= C_INTER;
+              pc         <= PC_INTER;
+              state      <= S_FETCH0;
             end else begin
-              tmr      <= tmr - 11'd1;
-              tmr_done <= (tmr <= 11'd2);
+              cycle_mode <= C_INTRO;
+              pc         <= PC_INTRO;
+              state      <= S_FETCH0;
             end
           end
         end
@@ -592,19 +630,21 @@ module sound_seq #(
           slide_up   <= lead_rdata[13];
           rem        <= lead_rdata[6:1];
           rem_one    <= (lead_rdata[6:1] <= 6'd1);
+          rem_gap    <= ({1'b0, lead_rdata[6:1]} <= GAP_PLUS_1);
           last_note  <= lead_rdata[0];
           is_rest    <= (cur == 14'd0);
           vol_on     <= (cur != 14'd0) && ({1'b0, lead_rdata[6:1]} > GAP_TICKS);
           pc         <= pc + 9'd2;
-          state      <= S_PLAY;
+          state      <= S_PREP;
         end
+
+        S_PREP: state <= S_PLAY;
 
         S_PLAY: begin
           if (tick) begin
             if (rem_one) begin
               if (last_note) begin
                 if (is_power && power_r) begin
-                  //  loop power pellet without silence gap
                   pc    <= PC_POWER;
                   state <= S_FETCH0;
                 end else begin
@@ -614,19 +654,15 @@ module sound_seq #(
                   if (is_start) begin
                     game_go  <= 1'b1;
                     is_start <= 1'b0;
-                    tmr      <= IDLE_WAIT_TICKS;
-                    tmr_done <= 1'b0;
+                    tmr_cmd  <= T_IDLE;
                   end else if (cycle_mode == C_INTRO) begin
                     cycle_mode <= C_WAIT_INTER;
-                    tmr        <= INTER_WAIT_TICKS;
-                    tmr_done   <= 1'b0;
+                    tmr_cmd    <= T_INTER;
                   end else if (cycle_mode == C_INTER) begin
                     cycle_mode <= C_WAIT_LOOP;
-                    tmr        <= LOOP_WAIT_TICKS;
-                    tmr_done   <= 1'b0;
+                    tmr_cmd    <= T_LOOP;
                   end else begin
-                    tmr      <= IDLE_WAIT_TICKS;
-                    tmr_done <= 1'b0;
+                    tmr_cmd <= T_IDLE;
                   end
                 end
               end else begin
@@ -635,9 +671,9 @@ module sound_seq #(
             end else begin
               rem     <= rem - 6'd1;
               rem_one <= (rem == 6'd2);
-              if (!is_rest && (slide_step != 8'd0))
-                cur <= cur_next[14] ? (slide_up ? 14'd16383 : 14'd0) : cur_next[13:0];
-              if (!is_power && ({1'b0, rem} <= GAP_PLUS_1)) vol_on <= 1'b0;
+              rem_gap <= ({1'b0, rem} <= GAP_PLUS_2);
+              if (!is_rest && (slide_step != 8'd0)) cur <= cur_nx_r;
+              if (!is_power && rem_gap) vol_on <= 1'b0;
             end
           end
         end
