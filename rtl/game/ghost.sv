@@ -11,12 +11,12 @@ module ghost #(
     parameter [1:0] ID = 2'd0
 ) (
     input logic clk,
-    input logic tick,         // 1 pixel per tick (a frightened ghost uses every other tick)
-    input logic en,           // 0 = frozen
-    input logic load,         // pulse: back to the start (wait for maze busy = 0 first)
-    input logic go_out,       // pulse: leave the house (Blinky starts outside and ignores it)
-    input logic frightened,   // level: a power pellet is active
-    input logic scatter,      // level: 1 = scatter, 0 = chase
+    input logic tick,        // 1 pixel per tick (a frightened ghost uses every other tick)
+    input logic en,          // 0 = frozen
+    input logic load,        // pulse: back to the start (wait for maze busy = 0 first)
+    input logic go_out,      // pulse: leave the house (Blinky starts outside and ignores it)
+    input logic frightened,  // level: a power pellet is active
+    input logic scatter,     // level: 1 = scatter, 0 = chase
 
     // what the ghost needs to know about Pac-Man (and Blinky, for Inky)
     input logic [7:0] pac_x_px,
@@ -26,25 +26,25 @@ module ghost #(
     input logic [4:0] blinky_ty,
 
     // maze game port (goes through the arbiter, same as Pac-Man's)
-    output wire       q_req,
-    input  logic      q_gnt,
-    output wire [4:0] q_x,
-    output wire [4:0] q_y,
-    input  logic      q_wall,
-    input  logic      q_door,
-    input  logic      q_pellet,
-    input  logic      q_power,
+    output wire        q_req,
+    input  logic       q_gnt,
+    output wire  [4:0] q_x,
+    output wire  [4:0] q_y,
+    input  logic       q_wall,
+    input  logic       q_door,
+    input  logic       q_pellet,
+    input  logic       q_power,
 
     // for the sprite renderer and the game FSM
-    output wire [7:0] x_px,       // maze pixels, add 8*MAZE_ROW0 to y for the screen
-    output wire [7:0] y_px,
-    output wire [4:0] tile_x,
-    output wire [4:0] tile_y,
-    output wire [1:0] dir,
-    output wire [1:0] mode,
-    output wire       moving,
-    output logic      hit_pacman, // one-clock pulse: a dangerous ghost touched Pac-Man
-    output logic      got_eaten   // one-clock pulse: Pac-Man ate this ghost
+    output wire  [7:0] x_px,        // maze pixels, add 8*MAZE_ROW0 to y for the screen
+    output wire  [7:0] y_px,
+    output wire  [4:0] tile_x,
+    output wire  [4:0] tile_y,
+    output wire  [1:0] dir,
+    output wire  [1:0] mode,
+    output wire        moving,
+    output logic       hit_pacman,  // one-clock pulse: a dangerous ghost touched Pac-Man
+    output logic       got_eaten    // one-clock pulse: Pac-Man ate this ghost
 );
 
   // ---------------- names for the states ----------------
@@ -58,22 +58,23 @@ module ghost #(
   localparam [1:0] SD = (ID == 2'd0) ? 2'd2 : 2'd0;
   localparam [2:0] START_STATE = (ID == 2'd0) ? M_NORMAL : M_HOUSE;
 
-  logic [2:0] state;     // which mode
-  logic [2:0] ai_st;     // where the brain is in its thinking steps
-  logic       decided;   // a direction is ready for this tile
-  logic       rev_pend;  // a mode flipped: turn around at the next tile center
-  logic [1:0] ai_dir;    // the direction the brain picked
-  logic [1:0] j;         // which neighbor is being measured (0..3)
-  logic [3:0] cand;      // neighbors the brain is allowed to pick
-  logic [1:0] best_dir;
+  logic [ 2:0] state;  // which mode
+  logic [ 2:0] ai_st;  // where the brain is in its thinking steps
+  logic        decided;  // a direction is ready for this tile
+  logic        rev_pend;  // a mode flipped: turn around at the next tile center
+  logic [ 1:0] ai_dir;  // the direction the brain picked
+  logic [ 1:0] j;  // which neighbor is being measured (0..3)
+  logic [ 3:0] cand;  // neighbors the brain is allowed to pick
+  logic [ 1:0] best_dir;
   logic [14:0] best_d2;
   logic [14:0] acc;
-  logic [ 6:0] sq_m, abs_y_r;
+  logic [6:0] sq_m, abs_y_r;
   logic [12:0] sq_s;
   logic [ 2:0] sq_cnt;
   logic        sq_ph;
   logic signed [7:0] t_x, t_y;  // target tile, latched for the measuring steps
-  logic [7:0] lfsr;             // random numbers for frightened mode
+  logic signed [7:0] cdx_r, cdy_r;
+  logic [7:0] lfsr;  // random numbers for frightened mode
   logic half, near_d, fr_d, sc_d;
 
   initial begin
@@ -94,6 +95,8 @@ module ghost #(
     sq_ph      = 1'b0;
     t_x        = 8'sd0;
     t_y        = 8'sd0;
+    cdx_r      = 8'sd0;
+    cdy_r      = 8'sd0;
     lfsr       = 8'h5A + (ID * 8'd37);
     half       = 1'b0;
     near_d     = 1'b0;
@@ -103,14 +106,14 @@ module ghost #(
     got_eaten  = 1'b0;
   end
 
-  wire door_ok = (state == M_LEAVE) || (state == M_EATEN) || (state == M_ENTER);
-  wire fright  = frightened && (state == M_NORMAL);
+  wire       door_ok = (state == M_LEAVE) || (state == M_EATEN) || (state == M_ENTER);
+  wire       fright = frightened && (state == M_NORMAL);
 
   // ---------------- the mover ----------------
   wire       m_ready;
   wire [3:0] m_open;
   wire       m_en = en && (state != M_HOUSE) && (!m_ready || decided);  // wait for the brain
-  wire       tick_m = tick && (!fright || half);                        // frightened = half speed
+  wire       tick_m = tick && (!fright || half);  // frightened = half speed
 
   movement #(
       .START_X(SX),
@@ -165,28 +168,56 @@ module ghost #(
 
   always_comb begin
     case (pac_dir)
-      2'd0: begin vx = 8'sd0;  vy = -8'sd1; end
-      2'd1: begin vx = 8'sd0;  vy = 8'sd1;  end
-      2'd2: begin vx = -8'sd1; vy = 8'sd0;  end
-      default: begin vx = 8'sd1; vy = 8'sd0; end
+      2'd0: begin
+        vx = 8'sd0;
+        vy = -8'sd1;
+      end
+      2'd1: begin
+        vx = 8'sd0;
+        vy = 8'sd1;
+      end
+      2'd2: begin
+        vx = -8'sd1;
+        vy = 8'sd0;
+      end
+      default: begin
+        vx = 8'sd1;
+        vy = 8'sd0;
+      end
     endcase
 
     case (ID)
-      2'd0: begin cor_x = 8'sd25; cor_y = -8'sd3; end
-      2'd1: begin cor_x = 8'sd2;  cor_y = -8'sd3; end
-      2'd2: begin cor_x = 8'sd27; cor_y = 8'sd33; end
-      default: begin cor_x = 8'sd0; cor_y = 8'sd33; end
+      2'd0: begin
+        cor_x = 8'sd25;
+        cor_y = -8'sd3;
+      end
+      2'd1: begin
+        cor_x = 8'sd2;
+        cor_y = -8'sd3;
+      end
+      2'd2: begin
+        cor_x = 8'sd27;
+        cor_y = 8'sd33;
+      end
+      default: begin
+        cor_x = 8'sd0;
+        cor_y = 8'sd33;
+      end
     endcase
 
-    cdx = ptx - sax;
-    cdy = pty - say;
-    clyde_far = ((cdx[7] ? -cdx : cdx) + (cdy[7] ? -cdy : cdy)) > 8'sd8;
+    clyde_far = ((cdx_r[7] ? -cdx_r : cdx_r) + (cdy_r[7] ? -cdy_r : cdy_r)) > 8'sd8;
 
-    ahead_x = 8'sd0;
-    ahead_y = 8'sd0;
+    ahead_x   = 8'sd0;
+    ahead_y   = 8'sd0;
     case (ID)
-      2'd0: begin ch_x = ptx; ch_y = pty; end
-      2'd1: begin ch_x = ptx + (vx <<< 2); ch_y = pty + (vy <<< 2); end
+      2'd0: begin
+        ch_x = ptx;
+        ch_y = pty;
+      end
+      2'd1: begin
+        ch_x = ptx + (vx <<< 2);
+        ch_y = pty + (vy <<< 2);
+      end
       2'd2: begin
         ahead_x = ptx + (vx <<< 1);
         ahead_y = pty + (vy <<< 1);
@@ -200,8 +231,14 @@ module ghost #(
     endcase
 
     case (state)
-      M_LEAVE, M_EATEN: begin tgt_x = 8'sd13; tgt_y = 8'sd11; end
-      M_ENTER: begin tgt_x = 8'sd13; tgt_y = 8'sd14; end
+      M_LEAVE, M_EATEN: begin
+        tgt_x = 8'sd13;
+        tgt_y = 8'sd11;
+      end
+      M_ENTER: begin
+        tgt_x = 8'sd13;
+        tgt_y = 8'sd14;
+      end
       default: begin
         tgt_x = scatter ? cor_x : ch_x;
         tgt_y = scatter ? cor_y : ch_y;
@@ -221,10 +258,22 @@ module ghost #(
   logic [8:0] dx_abs, dy_abs;
   always_comb begin
     case (jdir)
-      2'd0: begin nbx = sax;          nby = say - 8'sd1; end
-      2'd1: begin nbx = sax;          nby = say + 8'sd1; end
-      2'd2: begin nbx = sax - 8'sd1;  nby = say;         end
-      default: begin nbx = sax + 8'sd1; nby = say;       end
+      2'd0: begin
+        nbx = sax;
+        nby = say - 8'sd1;
+      end
+      2'd1: begin
+        nbx = sax;
+        nby = say + 8'sd1;
+      end
+      2'd2: begin
+        nbx = sax - 8'sd1;
+        nby = say;
+      end
+      default: begin
+        nbx = sax + 8'sd1;
+        nby = say;
+      end
     endcase
     dx     = nbx - t_x;
     dy     = nby - t_y;
@@ -252,7 +301,7 @@ module ghost #(
   // ---------------- touching Pac-Man ----------------
   wire signed [8:0] ddx = $signed({1'b0, x_px}) - $signed({1'b0, pac_x_px});
   wire signed [8:0] ddy = $signed({1'b0, y_px}) - $signed({1'b0, pac_y_px});
-  wire near  = (ddx > -9'sd6) && (ddx < 9'sd6) && (ddy > -9'sd6) && (ddy < 9'sd6);
+  wire near = (ddx > -9'sd6) && (ddx < 9'sd6) && (ddy > -9'sd6) && (ddy < 9'sd6);
   wire touch = near && !near_d && en;
 
   // ---------------- the brain ----------------
@@ -281,8 +330,11 @@ module ghost #(
 
         A_PREP: begin
           if (state == M_LEAVE && ay <= 5'd11) state <= M_NORMAL;
-          else if (state == M_EATEN && ay == 5'd11 && (ax == 5'd13 || ax == 5'd14)) state <= M_ENTER;
+          else if (state == M_EATEN && ay == 5'd11 && (ax == 5'd13 || ax == 5'd14))
+            state <= M_ENTER;
           else if (state == M_ENTER && ay == 5'd14) state <= M_LEAVE;
+          cdx_r <= ptx - sax;
+          cdy_r <= pty - say;
           ai_st <= A_INIT;
         end
 
@@ -332,7 +384,7 @@ module ghost #(
               sq_cnt <= 3'd0;
               sq_ph  <= 1'b1;
             end else begin
-              ai_st  <= A_CMP;
+              ai_st <= A_CMP;
             end
           end else begin
             sq_m   <= {1'b0, sq_m[6:1]};
