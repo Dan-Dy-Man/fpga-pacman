@@ -15,7 +15,6 @@ import os
 import re
 import sys
 
-# file -> (first ID, last ID), must match rtl/video/art_rom.sv
 TILE_FILES = {
     "assets/maze_tiles.hex": (0x00, 0x0D),
     "assets/pacman_sprites.hex": (0x0E, 0x14),
@@ -23,7 +22,7 @@ TILE_FILES = {
     "assets/font_tiles.hex": (0x1D, 0x35),
     "assets/cherry_sprite.hex": (0x36, 0x36),
 }
-MAZE_FILE = "rtl/game/maze.hex"  # David's maze, 28 x 31 tile IDs
+MAZE_FILE = "rtl/game/maze.hex"  
 SCALE = 4
 
 
