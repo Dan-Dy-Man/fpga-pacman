@@ -1,4 +1,4 @@
-// merged top.sv with full integration: video + movement + game_fsm + sound + input
+// merged top.sv with full integration: video + movement + game_fsm + hud + sound + input
 module top (
     output logic       vga_hsync,
     output logic       vga_vsync,
@@ -7,8 +7,7 @@ module top (
     output logic       nes_latch,
     output logic       nes_clock,
     output logic       audio_l,
-    output logic       audio_r,
-    output logic [2:0] led
+    output logic       audio_r
 );
 
   // clocks used
@@ -29,48 +28,66 @@ module top (
       .rst    (pix_rst)
   );
 
-  // Controller + sound
-  logic [7:0] nes_btn;
+  // Controller + boot guard
+  logic [7:0] nes_raw, nes_btn;
 
   nes_controller u_nes (
       .clk      (clk48),
       .nes_data (nes_data),
       .nes_latch(nes_latch),
       .nes_clock(nes_clock),
-      .btn      (nes_btn)
+      .btn      (nes_raw)
   );
 
+  // ignore the pad for the first ~2.7 ms so nothing sees a phantom start press
+  logic [17:0] boot_cnt;
+  initial boot_cnt = '0;
+  always_ff @(posedge clk48) if (!boot_cnt[17]) boot_cnt <= boot_cnt + 18'd1;
+  assign nes_btn = boot_cnt[17] ? nes_raw : 8'h00;
+
   // sycronization of events (clk_pix -> clk48)
-  logic ev_death_tog_pix, ev_eat_tog_pix, ev_win_tog_pix;
+  logic fsm_ev_death, fsm_ev_eat_ghost, fsm_ev_win;
   logic fsm_fright, fsm_start_screen;
+  logic ev_death_sig, ev_eat_ghost_sig, ev_win_sig;
+  logic power_pellet_sig, start_screen_sig;
 
-  logic [2:0] death_sync_48, eat_sync_48, win_sync_48;
-  logic [1:0] fright_sync_48, start_scr_sync_48;
-  initial begin
-    death_sync_48     = 3'b000;
-    eat_sync_48       = 3'b000;
-    win_sync_48       = 3'b000;
-    fright_sync_48    = 2'b00;
-    start_scr_sync_48 = 2'b11;
-  end
-  always_ff @(posedge clk48) begin
-    death_sync_48     <= {death_sync_48[1:0], ev_death_tog_pix};
-    eat_sync_48       <= {eat_sync_48[1:0], ev_eat_tog_pix};
-    win_sync_48       <= {win_sync_48[1:0], ev_win_tog_pix};
-    fright_sync_48    <= {fright_sync_48[0], fsm_fright};
-    start_scr_sync_48 <= {start_scr_sync_48[0], fsm_start_screen};
-  end
+  pulse_cross u_x_death (
+      .clk_src  (clk_pix),
+      .pulse_src(fsm_ev_death),
+      .clk_dst  (clk48),
+      .pulse_dst(ev_death_sig)
+  );
+  pulse_cross u_x_eat (
+      .clk_src  (clk_pix),
+      .pulse_src(fsm_ev_eat_ghost),
+      .clk_dst  (clk48),
+      .pulse_dst(ev_eat_ghost_sig)
+  );
+  pulse_cross u_x_win (
+      .clk_src  (clk_pix),
+      .pulse_src(fsm_ev_win),
+      .clk_dst  (clk48),
+      .pulse_dst(ev_win_sig)
+  );
+  cdc_sync #(
+      .W(1)
+  ) u_s_fright (
+      .clk(clk48),
+      .d  (fsm_fright),
+      .q  (power_pellet_sig)
+  );
+  cdc_sync #(
+      .W(1)
+  ) u_s_start_scr (
+      .clk(clk48),
+      .d  (fsm_start_screen),
+      .q  (start_screen_sig)
+  );
 
-  logic ev_death_sig, ev_eat_ghost_sig, ev_win_sig, power_pellet_sig, start_screen_sig;
-  assign ev_death_sig     = death_sync_48[2] ^ death_sync_48[1];
-  assign ev_eat_ghost_sig = eat_sync_48[2] ^ eat_sync_48[1];
-  assign ev_win_sig       = win_sync_48[2] ^ win_sync_48[1];
-  assign power_pellet_sig = fright_sync_48[1];
-  assign start_screen_sig = start_scr_sync_48[1];
-
+  // sound
   logic [19:0] snd_freq;
   logic [ 3:0] snd_vol;
-  logic game_go, snd_busy;
+  logic game_go, snd_busy, intro_done;
 
   sound_seq u_snd (
       .clk         (clk48),
@@ -84,6 +101,14 @@ module top (
       .volume      (snd_vol),
       .game_go     (game_go),
       .busy        (snd_busy)
+  );
+
+  // start jingle finished -> game_fsm leaves READY
+  pulse_cross u_x_go (
+      .clk_src  (clk48),
+      .pulse_src(game_go),
+      .clk_dst  (clk_pix),
+      .pulse_dst(intro_done)
   );
 
   logic sample_tick, audio_pwm;
@@ -114,18 +139,17 @@ module top (
   assign audio_r = audio_pwm;
 
   // sycronization to clk_pix
-  logic [7:0] nes_btn_s1, nes_btn_pix;
+  logic [7:0] nes_btn_pix;
   logic [1:0] dir_req_pix;
   logic       dir_valid_pix;
 
-  initial begin
-    nes_btn_s1  = 8'd0;
-    nes_btn_pix = 8'd0;
-  end
-  always_ff @(posedge clk_pix) begin
-    nes_btn_s1  <= nes_btn;
-    nes_btn_pix <= nes_btn_s1;
-  end
+  cdc_sync #(
+      .W(8)
+  ) u_s_btn (
+      .clk(clk_pix),
+      .d  (nes_btn),
+      .q  (nes_btn_pix)
+  );
 
   joystick u_joy_pix (
       .clk      (clk_pix),
@@ -140,7 +164,7 @@ module top (
   // map
   logic [4:0] maze_tile_x;
   logic [5:0] maze_tile_y;
-  logic [7:0] maze_tile_idx;
+  logic [7:0] maze_tile_idx, video_tile_idx;
 
   logic [4:0] mq_req, mq_gnt;
   logic [4:0][4:0] mq_x, mq_y;
@@ -247,7 +271,6 @@ module top (
   logic [1:0] fsm_death_frame, fsm_lives;
   logic [23:0] fsm_score_bcd;
   logic fsm_show_ready, fsm_show_game_over;
-  logic fsm_ev_death, fsm_ev_eat_ghost, fsm_ev_win;
 
   logic game_en, reload_pos;
   logic [3:0] ghost_go_out;
@@ -343,6 +366,7 @@ module top (
       .clk            (clk_pix),
       .frame_tick     (frame_start),
       .btn_start      (nes_btn_pix[4]),
+      .intro_done     (intro_done),
       .ate_pellet     (pac_eat_en && !pac_eat_power),
       .ate_power      (pac_eat_en && pac_eat_power),
       .ate_cherry     (1'b0),
@@ -369,20 +393,31 @@ module top (
       .ev_win         (fsm_ev_win)
   );
 
-  // reload handshake, ghost release timer, and CDC toggles
+  // HUD overlay (Joey)
+  hud u_hud (
+      .clk             (clk_pix),
+      .tile_x          (maze_tile_x),
+      .tile_y          (maze_tile_y),
+      .maze_tile_idx   (maze_tile_idx),
+      .tile_idx        (video_tile_idx),
+      .score_bcd       (fsm_score_bcd),
+      .lives           (fsm_lives),
+      .show_ready      (fsm_show_ready),
+      .show_game_over  (fsm_show_game_over),
+      .show_press_start(fsm_state == 3'd0)
+  );
+
+  // reload handshake and ghost release timer
   logic [9:0] release_frames;
   logic [7:0] fcount;
   logic       pending_reload;
 
   initial begin
-    release_frames   = 10'd0;
-    fcount           = 8'd0;
-    ev_death_tog_pix = 1'b0;
-    ev_eat_tog_pix   = 1'b0;
-    ev_win_tog_pix   = 1'b0;
-    reload_pos       = 1'b0;
-    pending_reload   = 1'b0;
-    ghost_go_out     = 4'b0000;
+    release_frames = 10'd0;
+    fcount         = 8'd0;
+    reload_pos     = 1'b0;
+    pending_reload = 1'b0;
+    ghost_go_out   = 4'b0000;
   end
 
   always_ff @(posedge clk_pix) begin
@@ -400,10 +435,6 @@ module top (
         pending_reload <= 1'b0;
       end
 
-      if (fsm_ev_death) ev_death_tog_pix <= ~ev_death_tog_pix;
-      if (fsm_ev_eat_ghost) ev_eat_tog_pix <= ~ev_eat_tog_pix;
-      if (fsm_ev_win) ev_win_tog_pix <= ~ev_win_tog_pix;
-
       if (!fsm_run) begin
         release_frames <= 10'd0;
       end else if (frame_start) begin
@@ -414,101 +445,6 @@ module top (
       end
 
       if (frame_start) fcount <= fcount + 8'd1;
-    end
-  end
-
-  // lives on LEDs
-  assign led = (fsm_lives == 2'd3) ? 3'b111 :
-               (fsm_lives == 2'd2) ? 3'b011 :
-               (fsm_lives == 2'd1) ? 3'b001 : 3'b000;
-
-  // HUD tile overlay (1-clock delayed to match maze_map read latency)
-  logic [4:0] hud_x;
-  logic [5:0] hud_y;
-  always_ff @(posedge clk_pix) begin
-    hud_x <= maze_tile_x;
-    hud_y <= maze_tile_y;
-  end
-
-  logic [7:0] video_tile_idx;
-  always_comb begin
-    video_tile_idx = maze_tile_idx;
-
-    // Row 0: "SCORE"
-    if (hud_y == 6'd0) begin
-      case (hud_x)
-        5'd1: video_tile_idx = 8'h30;  // S
-        5'd2: video_tile_idx = 8'h28;  // C
-        5'd3: video_tile_idx = 8'h1D;  // O
-        5'd4: video_tile_idx = 8'h2F;  // R
-        5'd5: video_tile_idx = 8'h2A;  // E
-        default: ;
-      endcase
-    end
-
-    // Row 1: 6-digit BCD score
-    if (hud_y == 6'd1) begin
-      case (hud_x)
-        5'd1: video_tile_idx = 8'h1D + {4'd0, fsm_score_bcd[23:20]};
-        5'd2: video_tile_idx = 8'h1D + {4'd0, fsm_score_bcd[19:16]};
-        5'd3: video_tile_idx = 8'h1D + {4'd0, fsm_score_bcd[15:12]};
-        5'd4: video_tile_idx = 8'h1D + {4'd0, fsm_score_bcd[11:8]};
-        5'd5: video_tile_idx = 8'h1D + {4'd0, fsm_score_bcd[7:4]};
-        5'd6: video_tile_idx = 8'h1D + {4'd0, fsm_score_bcd[3:0]};
-        default: ;
-      endcase
-    end
-
-    // Row 20 (below ghost house): PRESS START / READY! / GAME OVER
-    if (hud_y == 6'd20) begin
-      if (fsm_state == 3'd0) begin
-        case (hud_x)
-          5'd8: video_tile_idx = 8'h2E;  // P
-          5'd9: video_tile_idx = 8'h2F;  // R
-          5'd10: video_tile_idx = 8'h2A;  // E
-          5'd11: video_tile_idx = 8'h30;  // S
-          5'd12: video_tile_idx = 8'h30;  // S
-          5'd13: video_tile_idx = 8'h00;  // space
-          5'd14: video_tile_idx = 8'h30;  // S
-          5'd15: video_tile_idx = 8'h31;  // T
-          5'd16: video_tile_idx = 8'h27;  // A
-          5'd17: video_tile_idx = 8'h2F;  // R
-          5'd18: video_tile_idx = 8'h31;  // T
-          default: ;
-        endcase
-      end else if (fsm_show_ready) begin
-        case (hud_x)
-          5'd11:   video_tile_idx = 8'h2F;  // R
-          5'd12:   video_tile_idx = 8'h2A;  // E
-          5'd13:   video_tile_idx = 8'h27;  // A
-          5'd14:   video_tile_idx = 8'h29;  // D
-          5'd15:   video_tile_idx = 8'h34;  // Y
-          5'd16:   video_tile_idx = 8'h35;  // !
-          default: ;
-        endcase
-      end else if (fsm_show_game_over) begin
-        case (hud_x)
-          5'd9: video_tile_idx = 8'h2B;  // G
-          5'd10: video_tile_idx = 8'h27;  // A
-          5'd11: video_tile_idx = 8'h2D;  // M
-          5'd12: video_tile_idx = 8'h2A;  // E
-          5'd13: video_tile_idx = 8'h00;  // space
-          5'd14: video_tile_idx = 8'h1D;  // O
-          5'd15: video_tile_idx = 8'h33;  // V
-          5'd16: video_tile_idx = 8'h2A;  // E
-          5'd17: video_tile_idx = 8'h2F;  // R
-          default: ;
-        endcase
-      end
-    end
-
-    // Row 34: life icons
-    if (hud_y == 6'd34) begin
-      if ((hud_x == 5'd2 && fsm_lives >= 2'd1) ||
-          (hud_x == 5'd3 && fsm_lives >= 2'd2) ||
-          (hud_x == 5'd4 && fsm_lives >= 2'd3)) begin
-        video_tile_idx = 8'h10;
-      end
     end
   end
 

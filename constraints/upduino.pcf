@@ -1,7 +1,5 @@
-# Pins
+# Pin Assignments
 
-
-# Assigned and used Pins
 set_io nes_clock 23 
 set_io nes_latch 25
 set_io nes_data 26
@@ -15,12 +13,3 @@ set_io vga_rgb[2] 48
 
 # set_io clk12 35       
 # set_frequency clk12 12 
-
-# remove what ever you assign and move above this line when used
-# Make sure you are looking at the actual FPGA When you assign pins and move them above this
-# Want the actual process of wiring everything up to be smooth, the numbers are NOT chronological on the 
-# actual FPGA
-
-set_io led[0] 20
-set_io led[1] 21
-set_io led[2] 10

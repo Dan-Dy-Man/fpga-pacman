@@ -1,17 +1,20 @@
 // Joey - game state machine: attract, ready, playing, dying, level clear, game over.
 // Owns score (BCD), lives, pellet count and the power pellet timer.
 module game_fsm #(
-    parameter int READY_FRAMES = 120,  // ~2 s "READY!" before play starts
-    parameter int DEATH_FRAMES = 96,   // length of the dying animation
-    parameter int POWER_FRAMES = 360,  // ~6 s frightened time
-    parameter int FLASH_FRAMES = 120,  // frightened ghosts flash for the last ~2 s
-    parameter int CLEAR_FRAMES = 120,  // pause after the last pellet
-    parameter int START_LIVES  = 3,
-    parameter int PELLET_TOTAL = 244
+    parameter int READY_FRAMES    = 120,  // ~2 s "READY!" between lives / levels
+    parameter int INTRO_FRAMES    = 300,  // ~5 s safety timeout for start jingle
+    parameter int DEATH_FRAMES    = 96,   // length of the dying animation
+    parameter int POWER_FRAMES    = 360,  // ~6 s frightened time
+    parameter int FLASH_FRAMES    = 120,  // frightened ghosts flash for the last ~2 s
+    parameter int CLEAR_FRAMES    = 120,  // pause after the last pellet
+    parameter int GAMEOVER_FRAMES = 300,  // ~5 s on GAME OVER before returning to attract
+    parameter int START_LIVES     = 3,
+    parameter int PELLET_TOTAL    = 244
 ) (
     input logic clk,
-    input logic frame_tick,  // 1-cycle pulse per frame, from top (vga_timing vblank)
-    input logic btn_start,   // NES start button, level (edge detected here)
+    input logic frame_tick,  // 1-clock pulse per frame, start of vblank
+    input logic btn_start,   // NES start, synchronized to clk, level
+    input logic intro_done,  // 1-clock pulse when the start jingle ends (sound_seq game_go)
 
     // From movement / maze_map (David)
     input logic       ate_pellet,      // 1-cycle pulse: normal pellet eaten
@@ -31,14 +34,14 @@ module game_fsm #(
     output logic [3:0] ghost_eaten,      // 1-cycle pulse per ghost eaten
     output logic [1:0] death_frame,      // which death tile to draw (0x11 + death_frame)
 
-    // HUD (tile mux in top draws these with font tiles 0x1D + digit)
+    // HUD
     output logic [23:0] score_bcd,       // 6 BCD digits, [3:0] = ones
     output logic [ 1:0] lives,
     output logic        show_ready,
     output logic        show_game_over,
     output logic        start_screen,    // 1 while on attract or game over
 
-    // Sound events for sound_seq (Daniel). 1-cycle pulses.
+    // Sound events for sound_seq (Daniel)
     output logic ev_waka,
     output logic ev_death,
     output logic ev_intro,
@@ -56,9 +59,12 @@ module game_fsm #(
 
   logic [2:0] st, st_next;
   logic [8:0] st_timer;
+  logic new_game, intro_seen;
   initial begin
-    st       = S_ATTRACT;
-    st_timer = '0;
+    st         = S_ATTRACT;
+    st_timer   = 9'd0;
+    new_game   = 1'b0;
+    intro_seen = 1'b0;
   end
 
   // ---------------------------------------------------------------- game registers
@@ -85,27 +91,41 @@ module game_fsm #(
   always_ff @(posedge clk) start_d <= btn_start;
   assign start_rise = btn_start & ~start_d;
 
+  function automatic logic at(input logic [8:0] t, input int frames);
+    at = (t == 9'(frames - 1));
+  endfunction
+
   // ---------------------------------------------------------------- next state
-  logic caught, cleared;
-  assign caught  = |ghost_touch;
-  assign cleared = all_clear || (pellets_left == 9'd0);
+  logic caught, cleared, starting_new;
+  assign caught       = |ghost_touch;
+  assign cleared      = all_clear || (pellets_left == 9'd0);
+  assign starting_new = ((st == S_ATTRACT) || (st == S_GAME_OVER)) && (st_next == S_READY);
 
   always_comb begin
     st_next = st;
     case (st)
-      S_ATTRACT:   if (start_rise) st_next = S_READY;
-      S_READY:     if (frame_tick && st_timer == 9'(READY_FRAMES - 1)) st_next = S_PLAYING;
+      S_ATTRACT: if (start_rise) st_next = S_READY;
+      S_READY: begin
+        if (new_game) begin
+          if (intro_seen || (frame_tick && at(st_timer, INTRO_FRAMES))) st_next = S_PLAYING;
+        end else if (frame_tick && at(st_timer, READY_FRAMES)) begin
+          st_next = S_PLAYING;
+        end
+      end
       S_PLAYING: begin
         if (caught) st_next = S_DYING;
         else if (cleared) st_next = S_CLEAR;
       end
       S_DYING: begin
-        if (frame_tick && st_timer == 9'(DEATH_FRAMES - 1))
+        if (frame_tick && at(st_timer, DEATH_FRAMES))
           st_next = (lives <= 2'd1) ? S_GAME_OVER : S_READY;
       end
-      S_CLEAR:     if (frame_tick && st_timer == 9'(CLEAR_FRAMES - 1)) st_next = S_READY;
-      S_GAME_OVER: if (start_rise) st_next = S_ATTRACT;
-      default:     st_next = S_ATTRACT;
+      S_CLEAR:   if (frame_tick && at(st_timer, CLEAR_FRAMES)) st_next = S_READY;
+      S_GAME_OVER: begin
+        if (start_rise) st_next = S_READY;
+        else if (frame_tick && at(st_timer, GAMEOVER_FRAMES)) st_next = S_ATTRACT;
+      end
+      default:   st_next = S_ATTRACT;
     endcase
   end
 
@@ -166,8 +186,14 @@ module game_fsm #(
 
   always_ff @(posedge clk) begin
     st <= st_next;
-    if (st_next != st) st_timer <= 9'd0;
-    else if (frame_tick && st_timer != 9'h1FF) st_timer <= st_timer + 9'd1;
+    if (st_next != st) begin
+      st_timer   <= 9'd0;
+      intro_seen <= 1'b0;
+      if (st_next == S_READY) new_game <= starting_new;
+    end else begin
+      if (frame_tick && st_timer != 9'h1FF) st_timer <= st_timer + 9'd1;
+      if (st == S_READY && intro_done) intro_seen <= 1'b1;
+    end
 
     // 1-digit-per-clock BCD ripple
     if (bcd_step != 3'd0) begin
@@ -182,8 +208,8 @@ module game_fsm #(
       bcd_step  <= (bcd_step == 3'd5) ? 3'd0 : (bcd_step + 3'd1);
     end
 
-    // New game from attract
-    if (st == S_ATTRACT && st_next == S_READY) begin
+    // New game from attract or game over
+    if (starting_new) begin
       score_bcd    <= 24'd0;
       bcd_step     <= 3'd0;
       bcd_carry    <= 1'b0;
@@ -242,13 +268,13 @@ module game_fsm #(
   assign flash           = frightened && (power_timer <= 9'(FLASH_FRAMES));
   assign death_frame     = (st == S_DYING) ? st_timer[6:5] : 2'd0;
 
-  assign ev_intro        = (st == S_ATTRACT) && (st_next == S_READY);
+  assign ev_intro        = starting_new;
   assign ev_death        = (st == S_PLAYING) && (st_next == S_DYING);
   assign ev_win          = (st == S_PLAYING) && (st_next == S_CLEAR);
   assign ev_waka         = (st == S_PLAYING) && (ate_pellet || ate_power);
   assign ev_eat_ghost    = (st == S_PLAYING) && (|ghost_eaten_in);
   assign ghost_eaten     = (st == S_PLAYING) ? ghost_eaten_in : 4'b0000;
   assign reset_positions = (st != S_READY) && (st_next == S_READY);
-  assign refill_pellets  = ((st == S_ATTRACT) || (st == S_CLEAR)) && (st_next == S_READY);
+  assign refill_pellets  = starting_new || ((st == S_CLEAR) && (st_next == S_READY));
 
 endmodule
