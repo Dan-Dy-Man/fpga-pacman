@@ -1,3 +1,4 @@
+// Testbench for maze_map
 `timescale 1ns / 1ps
 module maze_map_tb;
   logic clk = 0;
@@ -61,7 +62,6 @@ module maze_map_tb;
     wait (!busy);
     repeat (2) @(posedge clk);
 
-    // 1. count what is in the maze
     scan;
     first_pel = pel;
     $display("maze: %0d pellets + power pellets, %0d wall tiles", pel, walls);
@@ -71,7 +71,6 @@ module maze_map_tb;
       errors = errors + 1;
     end
 
-    // 2. render port: maze row 0 must appear on screen row 3, nothing on row 2
     q_x = 5;
     q_y = 0;
     tile_x = 5;
@@ -90,7 +89,6 @@ module maze_map_tb;
       errors = errors + 1;
     end
 
-    // 3. eat everything
     clear_all;
     scan;
     if (pel != 0 || pellets_left != 0 || !all_clear) begin
@@ -99,7 +97,6 @@ module maze_map_tb;
       errors = errors + 1;
     end
 
-    // 4. restore for a new game
     restore = 1;
     @(posedge clk);
     #1 restore = 0;

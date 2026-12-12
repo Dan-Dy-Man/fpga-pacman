@@ -1,28 +1,21 @@
 // David
-// Tile-grid mover. One instance per character (Pac-Man now, the four ghosts in Phase 3).
-// Directions everywhere: 0 = up, 1 = down, 2 = left, 3 = right (same as joystick.sv)
-// x_px / y_px = top-left pixel of the character's 8x8 box, measured from the top-left of the
-// MAZE, not the screen. Screen y = y_px + 8*MAZE_ROW0.
-//
-// How it works: at every tile-aligned position it asks the maze about the 4 neighbor tiles
-// (and the tile it stands on, if EATS), then waits for tick. Each tick it moves 1 pixel.
+// Tile grid movement for Pac-Man and the ghosts (0 up, 1 down, 2 left, 3 right)
 module movement #(
     parameter [4:0] START_X   = 5'd13,
     parameter [4:0] START_Y   = 5'd23,
     parameter [1:0] START_DIR = 2'd2,
-    parameter       EATS      = 1       // 1 = Pac-Man (eats pellets), 0 = ghost
+    parameter       EATS      = 1
 ) (
     input logic       clk,
-    input logic       tick,       // one-clock pulse = move 1 pixel (sets the speed)
-    input logic       en,         // 0 = frozen
-    input logic       load,       // pulse: back to start tile (wait for maze busy = 0 first)
-    input logic [1:0] dir_req,    // from joystick, or from the ghost AI
-    input logic       dir_valid,  // 1 = dir_req counts; 0 = keep going straight
-    input logic       can_door,   // 1 = the ghost door is passable (ghosts only)
+    input logic       tick,
+    input logic       en,
+    input logic       load,
+    input logic [1:0] dir_req,
+    input logic       dir_valid,
+    input logic       can_door,
 
-    // maze game port (maze_map)
-    output logic       q_req,     // high while this mover needs the maze port
-    input  logic       q_gnt,     // arbiter says the port is yours (tie to q_req if alone)
+    output logic       q_req,
+    input  logic       q_gnt,
     output logic [4:0] q_x,
     output logic [4:0] q_y,
     input  logic       q_wall,
@@ -30,29 +23,27 @@ module movement #(
     input  logic       q_pellet,
     input  logic       q_power,
 
-    // pellet eaten -> maze_map clear_en / clear_x / clear_y
     output logic       eat_en,
     output logic       eat_power,
     output logic [4:0] eat_x,
     output logic [4:0] eat_y,
 
-    // state for video, collisions and the ghost AI
     output logic [7:0] x_px,
     output logic [7:0] y_px,
-    output logic [4:0] tile_x,    // tile the character is mostly in (for collisions)
+    output logic [4:0] tile_x,
     output logic [4:0] tile_y,
-    output logic [1:0] dir,       // facing direction (keeps its value when stopped)
+    output logic [1:0] dir,
     output logic       moving,
-    output logic       ready,     // at a tile center with open_mask valid (ghost AI decides now)
-    output logic [3:0] open_mask  // bit d = 1 if the neighbor in direction d is passable
+    output logic       ready,
+    output logic [3:0] open_mask
 );
 
   localparam [2:0] S_REQ = 3'd0, S_SET = 3'd1, S_WAIT = 3'd2, S_SAMP = 3'd3, S_READY = 3'd4, S_MOVE = 3'd5;
   localparam [2:0] K_FIRST = EATS ? 3'd0 : 3'd1;
 
   logic [2:0] state;
-  logic [2:0] k;  // 0 = my own tile, 1..4 = up, down, left, right
-  logic       pend;  // a tick arrived while I was busy looking
+  logic [2:0] k;
+  logic       pend;
 
   initial begin
     x_px      = {START_X, 3'b000};
@@ -71,7 +62,8 @@ module movement #(
     q_y       = 5'd0;
   end
 
-  wire [4:0] tx = x_px[7:3];  // only meaningful when aligned
+  // Position and next step
+  wire [4:0] tx = x_px[7:3];
   wire [4:0] ty = y_px[7:3];
   wire [7:0] cx = x_px + 8'd4;
   wire [7:0] cy = y_px + 8'd4;
@@ -83,19 +75,17 @@ module movement #(
 
   wire  [1:0] want = dir_valid ? dir_req : dir;
 
-  // which way and where to if a step happens now
   logic [1:0] nd;
   logic [7:0] nx, ny;
   always_comb begin
     if (state == S_READY) nd = open_mask[want] ? want : dir;
-    else
-      nd = (want == (dir ^ 2'd1)) ? want : dir;  // while between tiles, reversing is always allowed
+    else nd = (want == (dir ^ 2'd1)) ? want : dir;
     nx = x_px;
     ny = y_px;
     case (nd)
       2'd0: ny = y_px - 8'd1;
       2'd1: ny = y_px + 8'd1;
-      2'd2: nx = (x_px == 8'd0) ? 8'd216 : (x_px - 8'd1);  // tunnel wrap
+      2'd2: nx = (x_px == 8'd0) ? 8'd216 : (x_px - 8'd1);
       default: nx = (x_px == 8'd216) ? 8'd0 : (x_px + 8'd1);
     endcase
   end
@@ -103,6 +93,7 @@ module movement #(
   wire step = en && (tick || pend) && ((state == S_READY) || (state == S_MOVE));
   wire aligned_next = (nx[2:0] == 3'd0) && (ny[2:0] == 3'd0);
 
+  // Maze lookups and stepping
   always_ff @(posedge clk) begin
     eat_en    <= 1'b0;
     eat_power <= 1'b0;
@@ -123,7 +114,7 @@ module movement #(
       case (state)
         S_REQ: if (q_gnt) state <= S_SET;
 
-        S_SET: begin  // put the address on the maze port
+        S_SET: begin
           case (k)
             3'd0: begin
               q_x <= tx;
@@ -149,7 +140,7 @@ module movement #(
           state <= S_WAIT;
         end
 
-        S_WAIT: state <= S_SAMP;  // maze_map has 1 clock of read latency
+        S_WAIT: state <= S_SAMP;
 
         S_SAMP: begin
           if (k == 3'd0) begin
@@ -171,21 +162,21 @@ module movement #(
           end
         end
 
-        S_READY: begin  // standing on a tile center
+        S_READY: begin
           if (step) begin
             if (open_mask[nd]) begin
               dir    <= nd;
               moving <= 1'b1;
               x_px   <= nx;
               y_px   <= ny;
-              state  <= aligned_next ? S_REQ : S_MOVE;  // only aligned at once after a tunnel wrap
+              state  <= aligned_next ? S_REQ : S_MOVE;
             end else begin
-              moving <= 1'b0;  // blocked: wait here for a new direction
+              moving <= 1'b0;
             end
           end
         end
 
-        S_MOVE: begin  // between tile centers
+        S_MOVE: begin
           if (step) begin
             dir  <= nd;
             x_px <= nx;

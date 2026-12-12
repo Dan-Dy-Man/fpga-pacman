@@ -1,14 +1,11 @@
 // Joey
-// Clock-domain crossing helpers for top.sv.
-// Input and audio run on clk48 (internal oscillator), game and video on clk_pix (PLL).
+// Clock domain crossing helpers
 
-// Level signals: two flip-flops in the destination clock.
-// Only for slow levels (buttons, modes). For multi-bit values every bit is synced
-// on its own, so a value that changes can read wrong for one clock.
+// Two flip-flop synchronizer for slow levels
 module cdc_sync #(
     parameter int W = 1
 ) (
-    input  logic         clk,  // destination clock
+    input  logic         clk,
     input  logic [W-1:0] d,
     output logic [W-1:0] q
 );
@@ -23,9 +20,7 @@ module cdc_sync #(
   end
 endmodule
 
-// 1-clock pulses: the source flips a toggle, the destination syncs it and
-// turns each flip back into a 1-clock pulse. Works in either direction as long as
-// pulses are a few destination clocks apart (game events are frames apart).
+// Pulse crossing through a toggle
 module pulse_cross (
     input  logic clk_src,
     input  logic pulse_src,

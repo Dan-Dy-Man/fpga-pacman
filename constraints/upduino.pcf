@@ -1,15 +1,14 @@
-# Pin Assignments
-
-set_io nes_clock 23 
+# Pins
+set_io nes_clock 23
 set_io nes_latch 25
 set_io nes_data 26
 set_io audio_l 18
 set_io audio_r 19
 set_io vga_hsync 2
 set_io vga_vsync 46
-set_io vga_rgb[0] 47 
-set_io vga_rgb[1] 45  
-set_io vga_rgb[2] 48  
+set_io vga_rgb[0] 47
+set_io vga_rgb[1] 45
+set_io vga_rgb[2] 48
 
-# set_io clk12 35       
-# set_frequency clk12 12 
+# set_io clk12 35
+# set_frequency clk12 12

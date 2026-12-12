@@ -1,46 +1,18 @@
-// Angel - testbench for the whole video section (rtl/video/video_top.sv)
-//
-//   apio sim tb/video_tb.sv
-//
-// Uses the REAL pieces that exist already:
-//   * David's rtl/game/maze_map.sv (render port), which reads rtl/game/maze.hex
-//   * Joey's art in assets/*.hex
-// and PLACEHOLDERS (bottom of this file) for what is not written yet:
-//   * hud_placeholder  - puts text tiles in the rows above / below the maze
-//                        (score area), the way game state could do it
-//   * game_placeholder - moves 5 sprites around: Pac-Man, two ghosts, one
-//                        frightened ghost going through the side tunnel, one
-//                        pair of "eaten" eyes.  Updated at frame_start.
-// The testbench also "eats" two pellets through maze_map's clear port.
-//
-// What it checks, for FRAMES frames:
-//   * VGA timing on the output pins (800 clocks per line, 96-clock hsync,
-//     525 lines per frame, 2-line vsync)
-//   * vga_rgb is black whenever the beam is outside the picture
-//   * EVERY visible pixel matches a reference model written independently in
-//     this testbench (1.5x scaling, tiles, palette, sprites, eyes, priority,
-//     orientation, tunnel wrap)
-// Each frame is also saved as a picture: _build/video_tb_frame_<n>.ppm
-// (or ./video_tb_frame_<n>.ppm if there is no _build folder).
-// Open .ppm files with GIMP, IrfanView, Preview (Mac), or convert with
-//   python3 -c "from PIL import Image; Image.open('f.ppm').save('f.png')"
-//
-// Run from the project root (the .hex files are loaded by relative path).
+// Angel
+// Testbench for the whole video section
 `timescale 1ns / 1ps
 
 module video_tb;
-  parameter int FRAMES = 2;  // more frames = longer run (each frame is about 6 s)
-  localparam MAZE_FILE = "rtl/game/maze.hex";  // must be the file maze_map.sv reads
+  parameter int FRAMES = 2;
+  localparam MAZE_FILE = "rtl/game/maze.hex";
   localparam int NS = 5;
 
-  // screen placement, written out here on purpose (not taken from the RTL)
   localparam int X0 = 152, Y0 = 24, OUT_W = 336, OUT_H = 432;
 
   logic clk = 1'b0;
   logic rst = 1'b1;
-  always #19.9 clk = ~clk;  // 25.125 MHz
+  always #19.9 clk = ~clk;
 
-  // ---------------- maze (David's real module) ----------------
   logic [4:0] tile_x;
   logic [5:0] tile_y;
   logic [7:0] maze_idx, tile_idx;
@@ -77,7 +49,6 @@ module video_tb;
       .tile_idx(tile_idx)
   );
 
-  // ---------------- sprites ----------------
   logic frame_start;
   logic [NS-1:0] spr_en, spr_eyes_en;
   logic [NS-1:0][7:0] spr_x;
@@ -101,7 +72,6 @@ module video_tb;
       .wall_rgb(wall_rgb)
   );
 
-  // ---------------- the video section ----------------
   logic vga_hsync, vga_vsync, vga_active;
   logic [2:0] vga_rgb;
 
@@ -129,9 +99,6 @@ module video_tb;
       .vga_active(vga_active)
   );
 
-  // ---------------- reference model ----------------
-  // The testbench's own copies of the art and the maze, used to work out what
-  // every pixel SHOULD be, independently of the RTL pipeline.
   logic [7:0] ref_art  [0:511];
   logic [7:0] ref_maze [0:867];
   bit         ref_eaten[0:867];
@@ -153,11 +120,11 @@ module video_tb;
 
   function automatic logic [2:0] ref_tile_color(input int id);
     if (id == 0 || id >= 'h40) return 3'b000;
-    if (id <= 'h02) return 3'b111;  // pellets
-    if (id == 'h03) return 3'b101;  // door
-    if (id <= 'h0D) return wall_rgb;  // walls
-    if (id >= 'h1D && id <= 'h35) return 3'b111;  // text
-    if (id == 'h36) return 3'b100;  // cherry
+    if (id <= 'h02) return 3'b111;
+    if (id == 'h03) return 3'b101;
+    if (id <= 'h0D) return wall_rgb;
+    if (id >= 'h1D && id <= 'h35) return 3'b111;
+    if (id == 'h36) return 3'b100;
     return 3'b110;
   endfunction
 
@@ -165,15 +132,14 @@ module video_tb;
     int gx, gy, dx, dy, r, c, mr, id;
     logic [2:0] o;
     if (px < X0 || px >= X0 + OUT_W || py < Y0 || py >= Y0 + OUT_H) return 3'b000;
-    gx = (px - X0) * 2 / 3;  // 1.5x scaling
+    gx = (px - X0) * 2 / 3;
     gy = (py - Y0) * 2 / 3;
-    // sprites: lowest index wins, eyes on top of the body
     for (int i = 0; i < NS; i++) begin
       if (spr_en[i]) begin
-        dx = (gx - spr_x[i]) & 255;  // coordinates wrap
+        dx = (gx - spr_x[i]) & 255;
         dy = (gy - spr_y[i]) & 511;
         if (dx < 8 && dy < 8) begin
-          o = spr_orient[i];  // {transpose, flip_y, flip_x}
+          o = spr_orient[i];
           r = o[2] ? dx : dy;
           c = o[2] ? dy : dx;
           if (o[1]) r = 7 - r;
@@ -183,7 +149,6 @@ module video_tb;
         end
       end
     end
-    // tiles: HUD text in screen rows 0-2 and 34-35, maze in rows 3-33
     r = gy / 8;
     c = gx / 8;
     if (u_hud.is_hud_row(r)) id = u_hud.text[r*28+c];
@@ -195,7 +160,6 @@ module video_tb;
     return ref_tile_color(id);
   endfunction
 
-  // ---------------- checking ----------------
   int errors = 0, pixel_checks = 0, frames_done = 0;
   int px = 0, py = 0;
   int clk_since_hs = 0, hs_low = 0, lines = 0, vs_low = 0;
@@ -220,7 +184,7 @@ module video_tb;
     if (fd == 0) begin
       $display("  (could not write a picture file)");
     end else begin
-      $fwrite(fd, "P3\n640 480\n1\n");  // plain-text PPM, each color 0 or 1
+      $fwrite(fd, "P3\n640 480\n1\n");
       for (int i = 0; i < 640 * 480; i++)
       $fwrite(fd, "%0d %0d %0d\n", frame_buf[i][2], frame_buf[i][1], frame_buf[i][0]);
       $fclose(fd);
@@ -228,7 +192,6 @@ module video_tb;
     end
   endtask
 
-  // sample half a clock after the outputs change
   always @(negedge clk) begin
     if (!rst) begin
       clk_since_hs++;
@@ -246,7 +209,7 @@ module video_tb;
         end
         px++;
       end
-      if (prev_act && !vga_active) begin  // end of a visible line
+      if (prev_act && !vga_active) begin
         if (px != 640) fail($sformatf("line had %0d pixels", px));
         px = 0;
         py++;
@@ -263,7 +226,7 @@ module video_tb;
         hs_low = 0;
       end
 
-      if (prev_vs && !vga_vsync) begin  // a frame has been drawn
+      if (prev_vs && !vga_vsync) begin
         if (seen_vs && lines != 525) fail($sformatf("frame was %0d lines", lines));
         if (py != 480) fail($sformatf("frame had %0d visible lines", py));
         save_frame(frames_done);
@@ -283,8 +246,6 @@ module video_tb;
     end
   end
 
-  // eat one pellet through maze_map's game port (one clock pulse), and
-  // remember it in the reference model
   task automatic eat(input int mx, input int my);
     @(negedge clk);
     clear_x  = 5'(mx);
@@ -295,15 +256,12 @@ module video_tb;
     ref_eaten[my*28+mx] = 1'b1;
   endtask
 
-  // ---------------- run ----------------
   initial begin
-    // small waveform: the first 4 lines only (a whole frame would be huge)
     $dumpvars(1, video_tb.clk, video_tb.rst, video_tb.vga_hsync, video_tb.vga_vsync,
               video_tb.vga_rgb, video_tb.vga_active, video_tb.tile_x, video_tb.tile_y,
               video_tb.tile_idx);
     $display("==== video_tb ====");
 
-    // files loaded?  (fails if the sim is not run from the project root)
     #1;
     if (ref_art['h04*8+2] !== 8'hFF || ref_maze[0] === 8'bx) begin
       $display("  FAIL: could not read assets/*.hex or %s - run from the project root", MAZE_FILE);
@@ -313,7 +271,7 @@ module video_tb;
     repeat (5) @(posedge clk);
     @(negedge clk) rst = 1'b0;
     wait (!maze_busy);
-    eat(2, 5);  // two pellets in maze row 5
+    eat(2, 5);
     eat(3, 5);
     wait (dut.y == 10'd4);
     $dumpoff;
@@ -335,19 +293,13 @@ module video_tb;
   end
 endmodule
 
-
-// ============================================================================
-// PLACEHOLDER for the score / text rows.  maze_map only knows the maze (screen
-// rows 3-33) and returns 0 above and below it.  This puts font tiles in rows
-// 0-2 and 34-35 instead, with the same 1-clock latency, so the video sees one
-// tile map.  Real game state could do the same with live score digits.
-// ============================================================================
+// Stand-in HUD text for the video test
 module hud_placeholder (
     input  logic       clk,
     input  logic [4:0] tile_x,
     input  logic [5:0] tile_y,
-    input  logic [7:0] maze_idx,  // from maze_map (already 1 clock late)
-    output logic [7:0] tile_idx   // to video_top
+    input  logic [7:0] maze_idx,
+    output logic [7:0] tile_idx
 );
   logic [7:0] text[0:36*28-1];
 
@@ -355,7 +307,6 @@ module hud_placeholder (
     return (r < 3) || (r >= 34);
   endfunction
 
-  // font tile ID for a character (Joey's font_tiles: 0-9, A C D E G H M P R S T U V Y !)
   function automatic logic [7:0] font_id(input byte ch);
     case (ch)
       "0", "O": font_id = 8'h1D;
@@ -383,7 +334,7 @@ module hud_placeholder (
       "V": font_id = 8'h33;
       "Y": font_id = 8'h34;
       "!": font_id = 8'h35;
-      default: font_id = 8'h00;  // space
+      default: font_id = 8'h00;
     endcase
   endfunction
 
@@ -410,20 +361,7 @@ module hud_placeholder (
   assign tile_idx = hud_q ? text_q : maze_idx;
 endmodule
 
-
-// ============================================================================
-// PLACEHOLDER for the game logic / game state.  No maze rules: sprites just
-// follow fixed rectangles along corridors, 1 game pixel per frame, updated at
-// frame_start (during vblank, like real game logic should).
-// Sprite (x, y) for maze tile (c, r) = (8*c, 8*(r+3)) - the maze starts at
-// screen tile row 3.
-//   0  Pac-Man   tiles 0E/0F/10 (mouth), yellow, turned by spr_orient
-//   1  ghost     red,     body 15/16 + eyes 19-1C by direction
-//   2  ghost     magenta  (same)
-//   3  ghost     frightened (17/18, blue/white), moving left through the side
-//                tunnel forever -> tests the screen edge and x wrap
-//   4  eaten ghost: eyes only
-// ============================================================================
+// Stand-in sprite motion for the video test
 module game_placeholder (
     input  logic            clk,
     input  logic            rst,
@@ -440,14 +378,13 @@ module game_placeholder (
 );
   localparam logic [1:0] R = 2'd0, D = 2'd1, L = 2'd2, U = 2'd3;
 
-  function automatic logic [7:0] tx(input int c);  // maze column -> x
+  function automatic logic [7:0] tx(input int c);
     tx = c * 8;
   endfunction
-  function automatic logic [8:0] ty(input int r);  // maze row -> y
+  function automatic logic [8:0] ty(input int r);
     ty = (r + 3) * 8;
   endfunction
 
-  // the rectangle each of sprites 0, 1, 2, 4 runs around (corners in maze tiles)
   function automatic logic [7:0] left_x(input int i);
     left_x = (i == 0) ? tx(1) : (i == 1) ? tx(21) : (i == 2) ? tx(6) : tx(1);
   endfunction
@@ -469,7 +406,6 @@ module game_placeholder (
   always @(posedge clk) begin
     if (rst) begin
       fcount <= 8'd0;
-      // start positions chosen so the first frames show every orientation
       sx[0]  <= tx(6);
       sy[0]  <= ty(3);
       dir[0] <= U;
@@ -481,15 +417,14 @@ module game_placeholder (
       dir[2] <= L;
       sx[3]  <= 8'd252;
       sy[3]  <= ty(14);
-      dir[3] <= L;  // half in the left tunnel
+      dir[3] <= L;
       sx[4]  <= tx(4);
       sy[4]  <= ty(26);
       dir[4] <= R;
     end else if (frame_start) begin
       fcount <= fcount + 8'd1;
       for (int i = 0; i < 5; i++) begin
-        if (i == 3) sx[i] <= sx[i] - 8'd1;  // wraps from 0 to 255
-        // turn at the corners of the rectangle, otherwise move 1 pixel
+        if (i == 3) sx[i] <= sx[i] - 8'd1;
         else if (dir[i] == R && sx[i] == right_x(i)) dir[i] <= D;
         else if (dir[i] == D && sy[i] == bottom_y(i)) dir[i] <= L;
         else if (dir[i] == L && sx[i] == left_x(i)) dir[i] <= U;
@@ -506,7 +441,7 @@ module game_placeholder (
     end
   end
 
-  assign wall_rgb = 3'b001;  // blue walls
+  assign wall_rgb = 3'b001;
 
   for (genvar i = 0; i < 5; i++) begin : g_out
     assign spr_en[i] = 1'b1;
@@ -517,28 +452,28 @@ module game_placeholder (
       spr_orient[i]    = 3'b000;
       spr_eyes_en[i]   = 1'b0;
       spr_eyes_tile[i] = 6'h19 + 6'(dir[i] == L) + 6'(dir[i] == U) * 2 + 6'(dir[i] == D) * 3;
-      if (i == 0) begin  // Pac-Man: closed / half / wide / half ...
+      if (i == 0) begin
         case (fcount[3:2])
           2'd0: spr_tile[i] = 6'h0E;
           2'd2: spr_tile[i] = 6'h10;
           default: spr_tile[i] = 6'h0F;
         endcase
-        spr_rgb[i] = 3'b110;  // yellow
-        case (dir[i])  // art faces right
+        spr_rgb[i] = 3'b110;
+        case (dir[i])
           R: spr_orient[i] = 3'b000;
           L: spr_orient[i] = 3'b001;
           D: spr_orient[i] = 3'b100;
           default: spr_orient[i] = 3'b110;
         endcase
-      end else if (i == 3) begin  // frightened, flashing white every 8 frames
+      end else if (i == 3) begin
         spr_tile[i] = fcount[2] ? 6'h18 : 6'h17;
         spr_rgb[i]  = fcount[3] ? 3'b111 : 3'b001;
-      end else if (i == 4) begin  // eaten: eyes only, drawn as the main layer
+      end else if (i == 4) begin
         spr_tile[i] = spr_eyes_tile[i];
         spr_rgb[i]  = 3'b111;
-      end else begin  // normal ghost: body + eyes
+      end else begin
         spr_tile[i]    = fcount[2] ? 6'h16 : 6'h15;
-        spr_rgb[i]     = (i == 1) ? 3'b100 : 3'b101;  // red, magenta
+        spr_rgb[i]     = (i == 1) ? 3'b100 : 3'b101;
         spr_eyes_en[i] = 1'b1;
       end
     end

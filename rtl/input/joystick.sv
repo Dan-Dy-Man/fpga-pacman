@@ -1,4 +1,5 @@
-// Daniel - d pad replacing joystick
+// Daniel
+// D-pad direction request
 module joystick (
     input  logic       clk,
     input  logic       up,

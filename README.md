@@ -1,15 +1,14 @@
 # FPGA Pac-Man UPduino 3.1 
-
 ES 4 final project. A Pac-Man-style arcade game built in SystemVerilog: arcade joystick in, VGA video out,
 sound using a PWM digital to analog converter through speakers.
 
 ## Team Split
 Person - Area - Folders / files 
 ------------------------------------------
-  Daniel - Audio + joystick input - `rtl/audio/`, `rtl/input/` 
-  David  - Game logic + ghosts  - `rtl/game/maze_map.sv`, `movement.sv`, `ghost.sv` 
-  Angel  - Video (VGA, tiles, sprites) - `rtl/video/` 
-  Joey   - Game state, art assets, integration - `rtl/top.sv`, `rtl/game/game_fsm.sv`, `assets/`, `scripts/`
+  - Daniel - Audio + joystick input, integration - `rtl/audio/`, `rtl/input/`, `rtl/top.sv/`
+  - David  - Game logic + ghosts  - `rtl/game/maze_map.sv`, `movement.sv`, `ghost.sv` 
+  - Angel  - Video (VGA, tiles, sprites) - `rtl/video/` 
+  - Joey   - Game state, art assets - `rtl/game/game_fsm.sv`, `assets/`, `scripts/`
 
 ## Files
 - `rtl/`  SystemVerilog

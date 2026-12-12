@@ -1,34 +1,27 @@
 // David
-// Maze storage. ROM of tile IDs (maze.hex) + one "eaten" bit per tile.
-// Two read ports, both with 1 clock of latency:
-//   render port: screen tile coords (28x36) -> tile_idx  (for tile_renderer)
-//   game port:   maze coords (x 0-27, y 0-30) -> q_tile + flags (for movement / ghost)
+// Maze tile ROM with an eaten bit per tile, a render port and a game port
 module maze_map #(
-    parameter [5:0] MAZE_ROW0 = 6'd3,  // screen tile row where maze row 0 is drawn
-    parameter [9:0] TOTAL_PELLETS = 10'd244  // set to what maze_map_tb reports for your maze
+    parameter [5:0] MAZE_ROW0 = 6'd3,
+    parameter [9:0] TOTAL_PELLETS = 10'd244
 ) (
     input logic clk,
 
-    // render port
     input  logic [4:0] tile_x,
     input  logic [5:0] tile_y,
     output logic [7:0] tile_idx,
 
-    // game port
     input  logic [4:0] q_x,
     input  logic [4:0] q_y,
     output logic [7:0] q_tile,
-    output logic       q_wall,    // wall/corner/cap. NOT the ghost door
+    output logic       q_wall,
     output logic       q_door,
     output logic       q_pellet,
     output logic       q_power,
 
-    // pellet eating: pulse clear_en for one clock ONLY when q_pellet or q_power is true there
     input logic       clear_en,
     input logic [4:0] clear_x,
     input logic [4:0] clear_y,
 
-    // new game / new level: pulse restore, wait for busy to drop
     input  logic       restore,
     output logic       busy,
     output logic [9:0] pellets_left,
@@ -37,9 +30,8 @@ module maze_map #(
 
   localparam MAZE_W = 28;
   localparam MAZE_H = 31;
-  localparam LAST   = MAZE_W * MAZE_H - 1;  // 867
+  localparam LAST   = MAZE_W * MAZE_H - 1;
 
-  // address = y*28 + x   (y*28 = y*32 - y*4, no multiplier needed)
   function automatic [9:0] maze_addr(input [4:0] x, input [4:0] y);
     logic [9:0] yy;
     begin
@@ -54,18 +46,18 @@ module maze_map #(
 
   initial begin
     $readmemh("rtl/game/maze.hex", rom);
-    for (i = 0; i < 1024; i = i + 1) eaten[i] = 1'b0;  // sim only, hardware uses the sweep below
+    for (i = 0; i < 1024; i = i + 1) eaten[i] = 1'b0;
   end
 
-  // ---------- address / range checks ----------
+  // Addresses
   wire [5:0] r_row = tile_y - MAZE_ROW0;
   wire r_ok = (tile_y >= MAZE_ROW0) && (r_row < MAZE_H) && (tile_x < MAZE_W);
   wire [9:0] r_addr = r_ok ? maze_addr(tile_x, r_row[4:0]) : 10'd0;
 
-  wire q_ok = (q_x < MAZE_W) && (q_y < MAZE_H);  // out of range (tunnel wrap) reads as blank
+  wire q_ok = (q_x < MAZE_W) && (q_y < MAZE_H);
   wire [9:0] q_addr = q_ok ? maze_addr(q_x, q_y) : 10'd0;
 
-  // ---------- reads ----------
+  // Reads
   logic [7:0] r_rom, q_rom;
   logic r_eaten, q_eaten, r_ok_d, q_ok_d;
 
@@ -81,18 +73,17 @@ module maze_map #(
   assign tile_idx = (r_ok_d && !r_eaten) ? r_rom : 8'h00;
   assign q_tile   = (q_ok_d && !q_eaten) ? q_rom : 8'h00;
 
-  // tile IDs from maze_tiles.hex: 00 blank, 01 pellet, 02 power, 03 door, 04+ wall pieces
   assign q_wall   = (q_tile >= 8'h04);
   assign q_door   = (q_tile == 8'h03);
   assign q_pellet = (q_tile == 8'h01);
   assign q_power  = (q_tile == 8'h02);
 
-  // ---------- pellet clear / restore ----------
+  // Pellet clear and restore
   logic       sweeping;
   logic [9:0] sweep_addr;
 
   initial begin
-    sweeping     = 1'b1;  // clears the eaten bits right after power-up
+    sweeping     = 1'b1;
     sweep_addr   = 10'd0;
     pellets_left = TOTAL_PELLETS;
   end
