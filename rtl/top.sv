@@ -398,7 +398,7 @@ module top (
   // the wiring of the sprites
   function automatic [2:0] dir_to_orient(input [1:0] d);
     case (d)
-      2'd0:    dir_to_orient = 3'b110;  // up
+      2'd0:    dir_to_orient = 3'b101;  // up (fixed from 3'b110)
       2'd1:    dir_to_orient = 3'b100;  // down
       2'd2:    dir_to_orient = 3'b001;  // left
       default: dir_to_orient = 3'b000;  // right
@@ -416,10 +416,10 @@ module top (
 
   function automatic [2:0] ghost_color(input [1:0] id);
     case (id)
-      2'd0:    ghost_color = 3'b100;  // Blinky (red)
-      2'd1:    ghost_color = 3'b101;  // Pinky (magenta)
-      2'd2:    ghost_color = 3'b011;  // Inky (cyan)
-      default: ghost_color = 3'b010;  // Clyde (green)
+      2'd0:    ghost_color = 3'b100;  // Blinky 
+      2'd1:    ghost_color = 3'b101;  // Pinky 
+      2'd2:    ghost_color = 3'b011;  // Inky 
+      default: ghost_color = 3'b010;  // Clyde 
     endcase
   endfunction
 
@@ -479,7 +479,7 @@ module top (
         end else begin
           // Normal ghost: colored body + white eyes
           spr_tile[i+1]    <= fcount[2] ? 6'h16 : 6'h15;
-          spr_rgb[i+1]     <= ghost_color(i[1:0]);
+          spr_rgb[i+1]     <= (i == 3) ? (fcount[0] ? 3'b110 : 3'b100) : ghost_color(i[1:0]);
           spr_eyes_en[i+1] <= 1'b1;
         end
       end

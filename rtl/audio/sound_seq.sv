@@ -402,7 +402,9 @@ module sound_seq #(
                    S_FETCH1 = 3'd2,
                    S_LOAD   = 3'd3,
                    S_PREP   = 3'd4,
-                   S_PLAY   = 3'd5;
+                   S_PLAY   = 3'd5,
+                   S_END    = 3'd6;
+
 
   localparam [2:0] C_OFF        = 3'd0,
                    C_INTRO      = 3'd1,
@@ -650,20 +652,7 @@ module sound_seq #(
                 end else begin
                   vol_on   <= 1'b0;
                   is_power <= 1'b0;
-                  state    <= S_IDLE;
-                  if (is_start) begin
-                    game_go  <= 1'b1;
-                    is_start <= 1'b0;
-                    tmr_cmd  <= T_IDLE;
-                  end else if (cycle_mode == C_INTRO) begin
-                    cycle_mode <= C_WAIT_INTER;
-                    tmr_cmd    <= T_INTER;
-                  end else if (cycle_mode == C_INTER) begin
-                    cycle_mode <= C_WAIT_LOOP;
-                    tmr_cmd    <= T_LOOP;
-                  end else begin
-                    tmr_cmd <= T_IDLE;
-                  end
+                  state    <= S_END;
                 end
               end else begin
                 state <= S_FETCH0;
@@ -673,8 +662,25 @@ module sound_seq #(
               rem_one <= (rem == 6'd2);
               rem_gap <= ({1'b0, rem} <= GAP_PLUS_2);
               if (!is_rest && (slide_step != 8'd0)) cur <= cur_nx_r;
-              if (!is_power && rem_gap) vol_on <= 1'b0;
+              if (rem_gap) vol_on <= 1'b0;
             end
+          end
+        end
+
+        S_END: begin
+          state <= S_IDLE;
+          if (is_start) begin
+            game_go  <= 1'b1;
+            is_start <= 1'b0;
+            tmr_cmd  <= T_IDLE;
+          end else if (cycle_mode == C_INTRO) begin
+            cycle_mode <= C_WAIT_INTER;
+            tmr_cmd    <= T_INTER;
+          end else if (cycle_mode == C_INTER) begin
+            cycle_mode <= C_WAIT_LOOP;
+            tmr_cmd    <= T_LOOP;
+          end else begin
+            tmr_cmd <= T_IDLE;
           end
         end
 

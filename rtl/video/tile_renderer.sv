@@ -11,7 +11,7 @@
 // Art is 1 bit per pixel; the color comes from the tile ID (palette below).
 // tile_idx 0x00 = blank, IDs >= 0x40 draw nothing.
 module tile_renderer #(
-    parameter logic [2:0] DOT_RGB   = 3'b111,  // pellets + power pellets
+    parameter logic [2:0] DOT_RGB   = 3'b110,  // pellets + power pellets
     parameter logic [2:0] DOOR_RGB  = 3'b101,  // ghost door (magenta)
     parameter logic [2:0] TEXT_RGB  = 3'b111,  // font tiles
     parameter logic [2:0] FRUIT_RGB = 3'b100,  // cherry
