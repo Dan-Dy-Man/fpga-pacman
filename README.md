@@ -19,18 +19,13 @@ Person - Area - Folders / files
 - `scripts/` helper scripts 
 - `docs/` proposal, notes
 
-## Build with apio
-apio lint               
-apio build                
-apio upload            
-apio sim                  # run the testbench 
-apio sim tb/other_tb.sv   # run a different testbench
-apio test                 # run all *_tb.sv testbenches
-apio format               # auto-format the code 
-apio clean
-
 ## Parts
 
-  UPduino 3.1 iCE40UP5K FPGA
-  Nes Controller
-  Funlogy Speaker FLSS1 
+- UPduino 3.1 iCE40UP5K FPGA,
+- Nes Controller,
+- Funlogy Speaker FLSS1,
+- 2 1000 Ohm Resistors, 
+- 2 10 MicroFarad Polarized Capacitors, 
+- 2 10000 Ohm Resistors
+- FPGA - VGA Adapter
+- DELL Monitor
