@@ -2,6 +2,7 @@
 // change if needed I just included everything that I think 
 // would be used, everything from the proposal
 module top (
+    input logic clk12,  // 12 MHz crystal on pin 35 -> video PLL - Angel
     output logic vga_hsync,
     vga_vsync,  // video
     output logic [2:0] vga_rgb,
@@ -103,11 +104,11 @@ module top (
   assign audio_l = audio_pwm;
   assign audio_r = audio_pwm;
 
- // ---------------- Video - Angel ----------------
-  // pixel clock (25.125 MHz) + video reset
+  // ---------------- Video - Angel ----------------
+  // pixel clock (25.125 MHz from the 12 MHz crystal) + video reset
   logic clk_pix, pix_locked, pix_rst;
   pix_clock u_pix (
-      .clk48  (clk48),
+      .clk12_pad(clk12),
       .clk_pix(clk_pix),
       .locked (pix_locked),
       .rst    (pix_rst)
@@ -168,4 +169,3 @@ module top (
   // ---------------- end Video - Angel ----------------
 
 endmodule
-

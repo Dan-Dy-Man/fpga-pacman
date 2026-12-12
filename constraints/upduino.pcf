@@ -14,6 +14,8 @@ set_io vga_vsync 46
 set_io vga_rgb[0] 47  # blue
 set_io vga_rgb[1] 45  # green
 set_io vga_rgb[2] 48  # red
+set_io clk12 35       # 12 MHz crystal -> video PLL input pad
+set_frequency clk12 12  # lets nextpnr work out the 25.125 MHz pixel clock and check it
 
 # remove what ever you assign and move above this line when used
 # Make sure you are looking at the actual FPGA When you assign pins and move them above this

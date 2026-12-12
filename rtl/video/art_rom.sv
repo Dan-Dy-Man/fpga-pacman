@@ -27,7 +27,8 @@ module art_rom #(
   logic [7:0] rom[0:511];
 
   initial begin
-    for (int i = 0; i < 512; i++) rom[i] = 8'h00;  // unused IDs are blank
+    // No zero-fill loop here: Yosys lets it win over $readmemh and the whole
+    // ROM ends up blank on the FPGA.  Unused IDs are 0 in hardware anyway.
     if (MAZE_FILE != "") $readmemh(MAZE_FILE, rom, 9'h00 * 8, 9'h0E * 8 - 1);
     if (PACMAN_FILE != "") $readmemh(PACMAN_FILE, rom, 9'h0E * 8, 9'h15 * 8 - 1);
     if (GHOST_FILE != "") $readmemh(GHOST_FILE, rom, 9'h15 * 8, 9'h1D * 8 - 1);
