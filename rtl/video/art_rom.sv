@@ -22,7 +22,7 @@ module art_rom #(
     input  logic       clk_pix,
     input  logic [5:0] id,
     input  logic [2:0] row,
-    output logic [7:0] bits   // bits[7] = leftmost pixel, 1 clock after id / row
+    output logic [7:0] bits      // bits[7] = leftmost pixel, 1 clock after id / row
 );
   logic [7:0] rom[0:511];
 

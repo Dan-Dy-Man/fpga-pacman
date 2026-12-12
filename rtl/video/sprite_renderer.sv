@@ -25,20 +25,20 @@ module sprite_renderer #(
     parameter int NUM_SPRITES = 5,
     parameter logic [2:0] EYE_RGB = 3'b111
 ) (
-    input  logic                       clk_pix,
-    input  logic [                7:0] gx,          // from screen_scaler
-    input  logic [                8:0] gy,
-    input  logic                       on,
-    input  logic [    NUM_SPRITES-1:0] spr_en,
+    input  logic                        clk_pix,
+    input  logic [            7:0]      gx,             // from screen_scaler
+    input  logic [            8:0]      gy,
+    input  logic                        on,
+    input  logic [NUM_SPRITES-1:0]      spr_en,
     input  logic [NUM_SPRITES-1:0][7:0] spr_x,
     input  logic [NUM_SPRITES-1:0][8:0] spr_y,
-    input  logic [NUM_SPRITES-1:0][5:0] spr_tile,    // global tile ID of the main layer
+    input  logic [NUM_SPRITES-1:0][5:0] spr_tile,       // global tile ID of the main layer
     input  logic [NUM_SPRITES-1:0][2:0] spr_orient,
-    input  logic [NUM_SPRITES-1:0][2:0] spr_rgb,     // color of the main layer
-    input  logic [    NUM_SPRITES-1:0] spr_eyes_en,
+    input  logic [NUM_SPRITES-1:0][2:0] spr_rgb,        // color of the main layer
+    input  logic [NUM_SPRITES-1:0]      spr_eyes_en,
     input  logic [NUM_SPRITES-1:0][5:0] spr_eyes_tile,
-    output logic                       hit,         // a sprite covers this pixel
-    output logic [                2:0] rgb          // its color (valid when hit)
+    output logic                        hit,            // a sprite covers this pixel
+    output logic [            2:0]      rgb             // its color (valid when hit)
 );
   logic [NUM_SPRITES-1:0] body, eyes;  // +2: this sprite's layers have a pixel here
 
@@ -124,7 +124,7 @@ module sprite_slot (
       .bits(eyes_bits)
   );
 
-  logic       in_spr1, eyes_en1;
+  logic in_spr1, eyes_en1;
   logic [2:0] col1;
   always_ff @(posedge clk_pix) begin
     in_spr1  <= in_spr;

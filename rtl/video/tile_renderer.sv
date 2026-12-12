@@ -11,11 +11,11 @@
 // Art is 1 bit per pixel; the color comes from the tile ID (palette below).
 // tile_idx 0x00 = blank, IDs >= 0x40 draw nothing.
 module tile_renderer #(
-    parameter logic [2:0] DOT_RGB  = 3'b111,  // pellets + power pellets
-    parameter logic [2:0] DOOR_RGB = 3'b101,  // ghost door (magenta)
-    parameter logic [2:0] TEXT_RGB = 3'b111,  // font tiles
-    parameter logic [2:0] FRUIT_RGB = 3'b100, // cherry
-    parameter logic [2:0] OTHER_RGB = 3'b110  // anything else (sprite art used as a tile)
+    parameter logic [2:0] DOT_RGB   = 3'b111,  // pellets + power pellets
+    parameter logic [2:0] DOOR_RGB  = 3'b101,  // ghost door (magenta)
+    parameter logic [2:0] TEXT_RGB  = 3'b111,  // font tiles
+    parameter logic [2:0] FRUIT_RGB = 3'b100,  // cherry
+    parameter logic [2:0] OTHER_RGB = 3'b110   // anything else (sprite art used as a tile)
 ) (
     input  logic       clk_pix,
     input  logic [7:0] gx,        // from screen_scaler
@@ -33,7 +33,7 @@ module tile_renderer #(
 
   // ---- +1 ----
   logic [2:0] row1, col1;
-  logic       on1;
+  logic on1;
   always_ff @(posedge clk_pix) begin
     row1 <= gy[2:0];
     col1 <= gx[2:0];

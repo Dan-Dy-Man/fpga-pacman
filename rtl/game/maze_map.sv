@@ -37,7 +37,7 @@ module maze_map #(
 
   localparam MAZE_W = 28;
   localparam MAZE_H = 31;
-  localparam LAST = MAZE_W * MAZE_H - 1;  // 867
+  localparam LAST   = MAZE_W * MAZE_H - 1;  // 867
 
   // address = y*28 + x   (y*28 = y*32 - y*4, no multiplier needed)
   function automatic [9:0] maze_addr(input [4:0] x, input [4:0] y);

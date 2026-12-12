@@ -132,8 +132,8 @@ module video_tb;
   // ---------------- reference model ----------------
   // The testbench's own copies of the art and the maze, used to work out what
   // every pixel SHOULD be, independently of the RTL pipeline.
-  logic [7:0] ref_art[0:511];
-  logic [7:0] ref_maze[0:867];
+  logic [7:0] ref_art  [0:511];
+  logic [7:0] ref_maze [0:867];
   bit         ref_eaten[0:867];
   initial begin
     for (int i = 0; i < 512; i++) ref_art[i] = 8'h00;
@@ -222,7 +222,7 @@ module video_tb;
     end else begin
       $fwrite(fd, "P3\n640 480\n1\n");  // plain-text PPM, each color 0 or 1
       for (int i = 0; i < 640 * 480; i++)
-        $fwrite(fd, "%0d %0d %0d\n", frame_buf[i][2], frame_buf[i][1], frame_buf[i][0]);
+      $fwrite(fd, "%0d %0d %0d\n", frame_buf[i][2], frame_buf[i][1], frame_buf[i][0]);
       $fclose(fd);
       $display("  frame %0d saved to %s", n, name);
     end
@@ -320,7 +320,8 @@ module video_tb;
 
     wait (frames_done == FRAMES);
     $display("");
-    $display("  frames: %0d   pixels compared: %0d   errors: %0d", frames_done, pixel_checks, errors);
+    $display("  frames: %0d   pixels compared: %0d   errors: %0d", frames_done, pixel_checks,
+             errors);
     if (errors == 0) $display("  PASS");
     else $display("  FAIL");
     $display("==================");
@@ -460,8 +461,8 @@ module game_placeholder (
     bottom_y = (i == 0) ? ty(5) : (i == 1) ? ty(5) : (i == 2) ? ty(23) : ty(29);
   endfunction
 
-  logic [7:0] sx [0:4];
-  logic [8:0] sy [0:4];
+  logic [7:0] sx[0:4];
+  logic [8:0] sy[0:4];
   logic [1:0] dir[0:4];
   logic [7:0] fcount;
 
@@ -469,11 +470,21 @@ module game_placeholder (
     if (rst) begin
       fcount <= 8'd0;
       // start positions chosen so the first frames show every orientation
-      sx[0] <= tx(6);   sy[0] <= ty(3);   dir[0] <= U;
-      sx[1] <= tx(26);  sy[1] <= ty(3);   dir[1] <= D;
-      sx[2] <= tx(13);  sy[2] <= ty(23);  dir[2] <= L;
-      sx[3] <= 8'd252;  sy[3] <= ty(14);  dir[3] <= L;  // half in the left tunnel
-      sx[4] <= tx(4);   sy[4] <= ty(26);  dir[4] <= R;
+      sx[0]  <= tx(6);
+      sy[0]  <= ty(3);
+      dir[0] <= U;
+      sx[1]  <= tx(26);
+      sy[1]  <= ty(3);
+      dir[1] <= D;
+      sx[2]  <= tx(13);
+      sy[2]  <= ty(23);
+      dir[2] <= L;
+      sx[3]  <= 8'd252;
+      sy[3]  <= ty(14);
+      dir[3] <= L;  // half in the left tunnel
+      sx[4]  <= tx(4);
+      sy[4]  <= ty(26);
+      dir[4] <= R;
     end else if (frame_start) begin
       fcount <= fcount + 8'd1;
       for (int i = 0; i < 5; i++) begin

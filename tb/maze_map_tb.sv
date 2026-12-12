@@ -21,36 +21,36 @@ module maze_map_tb;
 
   task scan;
     begin
-      pel = 0;
+      pel   = 0;
       walls = 0;
       for (y = 0; y < 31; y = y + 1)
-        for (x = 0; x < 28; x = x + 1) begin
-          q_x = x;
-          q_y = y;
-          repeat (2) @(posedge clk);
-          #1;
-          if (q_pellet || q_power) pel = pel + 1;
-          if (q_wall) walls = walls + 1;
-        end
+      for (x = 0; x < 28; x = x + 1) begin
+        q_x = x;
+        q_y = y;
+        repeat (2) @(posedge clk);
+        #1;
+        if (q_pellet || q_power) pel = pel + 1;
+        if (q_wall) walls = walls + 1;
+      end
     end
   endtask
 
   task clear_all;
     begin
       for (y = 0; y < 31; y = y + 1)
-        for (x = 0; x < 28; x = x + 1) begin
-          q_x = x;
-          q_y = y;
-          repeat (2) @(posedge clk);
-          #1;
-          if (q_pellet || q_power) begin
-            clear_x  = x;
-            clear_y  = y;
-            clear_en = 1;
-            @(posedge clk);
-            #1 clear_en = 0;
-          end
+      for (x = 0; x < 28; x = x + 1) begin
+        q_x = x;
+        q_y = y;
+        repeat (2) @(posedge clk);
+        #1;
+        if (q_pellet || q_power) begin
+          clear_x  = x;
+          clear_y  = y;
+          clear_en = 1;
+          @(posedge clk);
+          #1 clear_en = 0;
         end
+      end
     end
   endtask
 
@@ -66,19 +66,25 @@ module maze_map_tb;
     first_pel = pel;
     $display("maze: %0d pellets + power pellets, %0d wall tiles", pel, walls);
     if (pel != pellets_left) begin
-      $display("FAIL: counted %0d but pellets_left = %0d. Set TOTAL_PELLETS to %0d", pel, pellets_left, pel);
+      $display("FAIL: counted %0d but pellets_left = %0d. Set TOTAL_PELLETS to %0d", pel,
+               pellets_left, pel);
       errors = errors + 1;
     end
 
     // 2. render port: maze row 0 must appear on screen row 3, nothing on row 2
-    q_x = 5;  q_y = 0;  tile_x = 5;  tile_y = 3;
-    repeat (2) @(posedge clk);  #1;
+    q_x = 5;
+    q_y = 0;
+    tile_x = 5;
+    tile_y = 3;
+    repeat (2) @(posedge clk);
+    #1;
     if (tile_idx !== q_tile) begin
       $display("FAIL: render row 3 = %h but maze row 0 = %h", tile_idx, q_tile);
       errors = errors + 1;
     end
     tile_y = 2;
-    repeat (2) @(posedge clk);  #1;
+    repeat (2) @(posedge clk);
+    #1;
     if (tile_idx !== 8'h00) begin
       $display("FAIL: row above maze should be blank, got %h", tile_idx);
       errors = errors + 1;
@@ -88,7 +94,8 @@ module maze_map_tb;
     clear_all;
     scan;
     if (pel != 0 || pellets_left != 0 || !all_clear) begin
-      $display("FAIL: after clearing, pel=%0d pellets_left=%0d all_clear=%b", pel, pellets_left, all_clear);
+      $display("FAIL: after clearing, pel=%0d pellets_left=%0d all_clear=%b", pel, pellets_left,
+               all_clear);
       errors = errors + 1;
     end
 
@@ -101,7 +108,8 @@ module maze_map_tb;
     repeat (2) @(posedge clk);
     scan;
     if (pel != first_pel || pellets_left != first_pel) begin
-      $display("FAIL: after restore pel=%0d pellets_left=%0d (expected %0d)", pel, pellets_left, first_pel);
+      $display("FAIL: after restore pel=%0d pellets_left=%0d (expected %0d)", pel, pellets_left,
+               first_pel);
       errors = errors + 1;
     end
 

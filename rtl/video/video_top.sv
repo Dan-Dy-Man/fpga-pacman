@@ -21,18 +21,18 @@ module video_top #(
     input logic rst,
 
     // ---- to / from David's maze_map render port ----
-    output logic [4:0] maze_tile_x,    // screen tile column 0..27
-    output logic [5:0] maze_tile_y,    // screen tile row    0..35
-    input  logic [7:0] maze_tile_idx,  // 1 clock after maze_tile_x / maze_tile_y
+    output logic [4:0] maze_tile_x,   // screen tile column 0..27
+    output logic [5:0] maze_tile_y,   // screen tile row    0..35
+    input  logic [7:0] maze_tile_idx, // 1 clock after maze_tile_x / maze_tile_y
 
     // ---- sprites (see sprite_renderer.sv) ----
-    input logic [    NUM_SPRITES-1:0] spr_en,
-    input logic [NUM_SPRITES-1:0][7:0] spr_x,          // top-left, game pixels 0..223
-    input logic [NUM_SPRITES-1:0][8:0] spr_y,          //                       0..287
-    input logic [NUM_SPRITES-1:0][5:0] spr_tile,       // global tile ID
-    input logic [NUM_SPRITES-1:0][2:0] spr_orient,     // {transpose, flip_y, flip_x}
+    input logic [NUM_SPRITES-1:0]      spr_en,
+    input logic [NUM_SPRITES-1:0][7:0] spr_x,         // top-left, game pixels 0..223
+    input logic [NUM_SPRITES-1:0][8:0] spr_y,         //                       0..287
+    input logic [NUM_SPRITES-1:0][5:0] spr_tile,      // global tile ID
+    input logic [NUM_SPRITES-1:0][2:0] spr_orient,    // {transpose, flip_y, flip_x}
     input logic [NUM_SPRITES-1:0][2:0] spr_rgb,
-    input logic [    NUM_SPRITES-1:0] spr_eyes_en,
+    input logic [NUM_SPRITES-1:0]      spr_eyes_en,
     input logic [NUM_SPRITES-1:0][5:0] spr_eyes_tile,
 
     input logic [2:0] wall_rgb,  // maze wall color (can flash at level end)
@@ -130,9 +130,9 @@ module video_top #(
       vga_vsync  <= 1'b1;
       vga_active <= 1'b0;
     end else begin
-      vga_rgb    <= !act_d[2] ? 3'b000 : spr_hit ? spr_color : tile_rgb;  // black outside the picture
-      vga_hsync  <= hs_d[2];
-      vga_vsync  <= vs_d[2];
+      vga_rgb <= !act_d[2] ? 3'b000 : spr_hit ? spr_color : tile_rgb;  // black outside the picture
+      vga_hsync <= hs_d[2];
+      vga_vsync <= vs_d[2];
       vga_active <= act_d[2];
     end
   end

@@ -15,9 +15,9 @@
 // fraction with an accumulator; gy does the same once per line (at x = 0).
 // Outputs are registered: they belong to the x, y of the previous clock.
 module screen_scaler #(
-    parameter int SCR_W = 224,      // game pixels
+    parameter int SCR_W = 224,  // game pixels
     parameter int SCR_H = 288,
-    parameter int SCALE_NUM = 3,    // scale = NUM / DEN  (3/2, 2/1, 1/1 all work)
+    parameter int SCALE_NUM = 3,  // scale = NUM / DEN  (3/2, 2/1, 1/1 all work)
     parameter int SCALE_DEN = 2,
     parameter int VIS_W = 640,
     parameter int VIS_H = 480,

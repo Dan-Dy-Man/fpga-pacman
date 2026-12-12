@@ -19,13 +19,13 @@ module vga_timing #(
     parameter int V_BACK    = 33
 ) (
     input  logic       clk_pix,
-    input  logic       rst,          // synchronous, active high
-    output logic       hsync,        // active low
-    output logic       vsync,        // active low
-    output logic       active,       // 1 inside the 640x480 picture
-    output logic [9:0] x,            // 0..799, visible when < 640
-    output logic [9:0] y,            // 0..524, visible when < 480
-    output logic       frame_start   // 1-clock pulse at x = 0, y = 480 (start of vblank)
+    input  logic       rst,         // synchronous, active high
+    output logic       hsync,       // active low
+    output logic       vsync,       // active low
+    output logic       active,      // 1 inside the 640x480 picture
+    output logic [9:0] x,           // 0..799, visible when < 640
+    output logic [9:0] y,           // 0..524, visible when < 480
+    output logic       frame_start  // 1-clock pulse at x = 0, y = 480 (start of vblank)
 );
   localparam int H_TOTAL = H_VISIBLE + H_FRONT + H_SYNC + H_BACK;  // 800
   localparam int V_TOTAL = V_VISIBLE + V_FRONT + V_SYNC + V_BACK;  // 525
