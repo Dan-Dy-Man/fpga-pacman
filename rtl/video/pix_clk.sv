@@ -1,8 +1,5 @@
 // Angel
-// Pixel clock for VGA: 48 MHz (SB_HFOSC in top.sv) -> PLL -> 25.125 MHz.
-//   48 MHz / (DIVR+1 = 4) * (DIVF+1 = 67) / 2^(DIVQ = 5) = 25.125 MHz
-// Also makes the video reset: held high until the PLL has been locked for
-// 256 pixel clocks.
+// 25.125 MHz pixel clock from the 48 MHz oscillator, plus the video reset
 module pix_clock (
     input  logic clk48,
     output logic clk_pix,

@@ -1,5 +1,5 @@
 // Daniel
-// reads an NES controller 
+// NES controller reader
 module nes_controller #(
     parameter bit ACTIVE_LOW = 1'b1
 ) (
@@ -19,7 +19,6 @@ module nes_controller #(
   assign NESclk   = counter[8];
   assign NEScount = counter[19:9];
 
-  // NEScount in 1..8 using equality checks (no carry chain)
   logic in_win, is_last;
   assign in_win  = (NEScount[10:4] == 7'd0) &&
                    ((!NEScount[3] && (NEScount[2:0] != 3'd0)) || (NEScount[3:0] == 4'd8));
@@ -44,7 +43,6 @@ module nes_controller #(
     d2 <= d1;
   end
 
-  // Registered sample_pt and last_pt keep compare logic off shift/raw CEN
   logic sample_pt, last_pt;
   logic [7:0] shift, raw;
 

@@ -1,3 +1,4 @@
+// Testbench for hud
 `timescale 1ns / 1ps
 module hud_tb;
   logic clk = 0;
@@ -25,7 +26,6 @@ module hud_tb;
 
   int errors = 0;
 
-  // ask for one tile, wait the 1 clock of latency, compare
   task automatic expect_tile(input int x, input int y, input logic [7:0] want, input string what);
     @(negedge clk);
     tile_x = 5'(x);
@@ -38,7 +38,6 @@ module hud_tb;
     end
   endtask
 
-  // read a whole row back as text, for the messages
   function automatic string tile_char(input logic [7:0] t);
     case (t)
       8'h1D:   return "O";

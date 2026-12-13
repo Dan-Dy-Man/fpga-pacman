@@ -1,30 +1,8 @@
-// Angel - self-checking testbench for rtl/video/vga_timing.sv
-//
-//   apio sim tb/vga_timing_tb.sv        (prints a PASS / FAIL report)
-//
-// Also works on EDA Playground: testbench.sv = this file, design.sv =
-// rtl/video/vga_timing.sv, simulator Icarus Verilog 12.
-//
-// Two copies of vga_timing run side by side:
-//   full : real 640x480 timing, checked every clock for 2 frames, NOT dumped
-//          to the waveform (420,000 clocks per frame is too much to view).
-//   mini : same design with tiny numbers (16x12 visible, 24 clocks per line,
-//          17 lines per frame).  Same checks, and its signals are what the
-//          waveform shows: every porch and sync pulse fits on one screen.
-//
-// Checked (full size):
-//   line  = 640 visible + 16 front porch + 96 sync + 48 back porch = 800 clocks
-//   frame = 480 visible + 10 front porch +  2 sync + 33 back porch = 525 lines
-//   hsync / vsync active LOW, vsync changes only at the start of a line,
-//   active only inside the picture, frame_start once per frame at (0, 480),
-//   counters back to 0 on reset.
+// Angel
+// Self-checking testbench for vga_timing
 `timescale 1ns / 1ps
 
-// ----------------------------------------------------------------------------
-// Checker: watches one vga_timing instance and counts errors.
-// It samples on the FALLING clock edge, half a cycle after the design changes
-// on the rising edge, so there are no race conditions.
-// ----------------------------------------------------------------------------
+// Checks one vga_timing instance against the mode parameters
 module timing_checker #(
     parameter string NAME = "dut",
     parameter int H_VISIBLE = 640,
@@ -38,8 +16,8 @@ module timing_checker #(
 ) (
     input logic       clk,
     input logic       rst,
-    input logic [9:0] hcount,      // = vga_timing x
-    input logic [9:0] vcount,      // = vga_timing y
+    input logic [9:0] hcount,
+    input logic [9:0] vcount,
     input logic       hsync,
     input logic       vsync,
     input logic       active,
@@ -77,7 +55,7 @@ module timing_checker #(
   int active_in_line = 0;
   int active_lines = 0;
   int frame_start_pulses = 0;
-  bit started = 0;  // first wrap seen -> frame counts valid
+  bit started = 0;
 
   int meas_line_len = -1, meas_hs_width = -1, meas_hs_start = -1;
   int meas_frame_len = -1, meas_vs_width = -1, meas_vs_start = -1;
@@ -101,7 +79,6 @@ module timing_checker #(
         check(hcount == 0 && vcount == V_VISIBLE, "frame_start pulsed at the wrong place");
       end
 
-      // hsync: where it starts, how wide, distance between pulses
       if (prev_hsync && !hsync) begin
         meas_hs_start = hcount;
         check(hcount == H_VISIBLE + H_FRONT, "hsync fell at the wrong hcount");
@@ -117,7 +94,6 @@ module timing_checker #(
         check(meas_hs_width == H_SYNC, "wrong hsync pulse width");
       end
 
-      // visible pixels per line
       if (active) active_in_line++;
       if (hcount == H_TOTAL - 1) begin
         if (active_in_line > 0) begin
@@ -128,7 +104,6 @@ module timing_checker #(
         active_in_line = 0;
       end
 
-      // vsync: where it starts, how wide, distance between pulses
       if (prev_vsync && !vsync) begin
         meas_vs_start = vcount;
         check(vcount == V_VISIBLE + V_FRONT, "vsync fell at the wrong line");
@@ -146,7 +121,6 @@ module timing_checker #(
         check(hcount == 0, "vsync did not change at the start of a line");
       end
 
-      // a frame ends when the counters are about to wrap to (0,0)
       if (hcount == H_TOTAL - 1 && vcount == V_TOTAL - 1) begin
         if (started) begin
           meas_active_lines = active_lines;
@@ -180,18 +154,14 @@ module timing_checker #(
   endtask
 endmodule
 
-// ----------------------------------------------------------------------------
-// Top-level testbench
-// ----------------------------------------------------------------------------
+// Full size and tiny modes side by side
 module vga_timing_tb;
 
   logic clk = 1'b0;
   logic rst = 1'b1;
 
-  // 25.125 MHz pixel clock (what the UPduino PLL makes) -> 39.8 ns period
   always #19.9 clk = ~clk;
 
-  // ---------------- full-size 640x480 (checked, not in waveform) ----------
   logic [9:0] f_hcount, f_vcount;
   logic f_hsync, f_vsync, f_active, f_frame_start;
 
@@ -218,10 +188,6 @@ module vga_timing_tb;
       .frame_start(f_frame_start)
   );
 
-  // ---------------- mini 16x12 (checked AND in the waveform) --------------
-  // (hcount / vcount are the mini copy's x / y outputs)
-  // line:  16 visible | 2 front porch | 4 sync | 2 back porch = 24 clocks
-  // frame: 12 visible | 1 front porch | 2 sync | 2 back porch = 17 lines
   localparam int MH_VIS = 16, MH_FP = 2, MH_SYNC = 4, MH_BP = 2;
   localparam int MV_VIS = 12, MV_FP = 1, MV_SYNC = 2, MV_BP = 2;
 
@@ -268,18 +234,15 @@ module vga_timing_tb;
       .frame_start(frame_start)
   );
 
-  // ---------------- waveform: only the mini copy, ~3.5 frames -------------
   initial begin
-    // apio sets the file name; elsewhere Icarus writes dump.vcd
     $dumpvars(1, vga_timing_tb.clk, vga_timing_tb.rst, vga_timing_tb.hcount, vga_timing_tb.vcount,
               vga_timing_tb.hsync, vga_timing_tb.vsync, vga_timing_tb.active,
               vga_timing_tb.frame_start);
     wait (chk_mini.frames_done == 3);
     @(posedge clk);
-    $dumpoff;  // nothing more is written; the file stays small
+    $dumpoff;
   end
 
-  // ---------------- stimulus ----------------
   initial begin
     $display("==== vga_timing_tb ====");
     repeat (5) @(posedge clk);
@@ -288,14 +251,12 @@ module vga_timing_tb;
       $display("  ERROR: counters are not 0 during reset");
     @(negedge clk) rst = 1'b0;
 
-    // full size needs 1 partial + 2 whole frames (~50 ms of sim time)
     wait (chk_full.frames_done == 2);
     repeat (10) @(posedge clk);
 
     chk_full.report();
     chk_mini.report();
 
-    // reset in the middle of a frame must clear the counters
     wait (f_vcount == 100 && f_hcount == 300);
     @(negedge clk) rst = 1'b1;
     @(posedge clk);
@@ -311,7 +272,7 @@ module vga_timing_tb;
   end
 
   initial begin
-    #100_000_000;  // 100 ms safety net
+    #100_000_000;
     $display("  FAIL: timeout - frames never completed (counters stuck?)");
     $finish;
   end

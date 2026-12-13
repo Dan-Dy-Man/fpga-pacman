@@ -1,9 +1,9 @@
+// Testbench for game_fsm
 `timescale 1ns / 1ps
 module game_fsm_tb;
   logic clk = 0;
   always #10 clk = ~clk;
 
-  // short timers so the sim runs fast
   localparam int READY = 4, INTRO = 20, DEATH = 128, POWER = 12, FLASH = 4, CLEAR = 4, GAMEOVER = 6;
 
   logic frame_tick = 0, btn_start = 0, intro_done = 0;
@@ -75,7 +75,6 @@ module game_fsm_tb;
   localparam logic [2:0] S_ATTRACT = 3'd0, S_READY = 3'd1, S_PLAYING = 3'd2, S_DYING = 3'd3,
                          S_CLEAR = 3'd4, S_GAME_OVER = 3'd5;
 
-  // count every 1-clock pulse so tests can check how many happened
   int n_waka = 0, n_death = 0, n_intro = 0, n_eat = 0, n_win = 0, n_refill = 0, n_reset = 0;
   int n_eaten0 = 0, n_eaten1 = 0, n_eaten2 = 0, n_eaten3 = 0;
   always @(posedge clk) begin
@@ -102,7 +101,6 @@ module game_fsm_tb;
     end
   endtask
 
-  // one frame = a single frame_tick pulse plus a few idle clocks
   task automatic frames(input int n);
     repeat (n) begin
       @(negedge clk) frame_tick = 1;
@@ -140,10 +138,10 @@ module game_fsm_tb;
     @(negedge clk) ghost_touch = which;
     frames(1);
     @(negedge clk) ghost_touch = 0;
-    repeat (8) @(posedge clk);  // let queued ghost points drain
+    repeat (8) @(posedge clk);
   endtask
 
-  task automatic start_game;  // attract or game over -> playing
+  task automatic start_game;
     press_start;
     finish_intro;
     repeat (2) @(posedge clk);
@@ -153,7 +151,6 @@ module game_fsm_tb;
     $dumpvars(0, game_fsm_tb);
     repeat (4) @(posedge clk);
 
-    // ---- attract / new game ----
     check(state === S_ATTRACT && show_press_start && start_screen, "powers up in attract");
     frames(5);
     check(state === S_ATTRACT, "stays in attract without start");
@@ -167,11 +164,9 @@ module game_fsm_tb;
     finish_intro;
     check(state === S_PLAYING && run, "intro done -> playing");
 
-    // ---- pellets ----
     repeat (3) eat_pellet;
     check(score_bcd == 24'h000030 && n_waka == 3, "3 pellets = 30 points, 3 wakas");
 
-    // ---- power pellet and ghosts ----
     eat_power;
     check(score_bcd == 24'h000080 && frightened && !flash, "power pellet = 50 points, frightened");
     ghost_frightened = 4'b1111;
@@ -190,11 +185,9 @@ module game_fsm_tb;
     check(!frightened && !flash, "power pellet runs out");
     ghost_frightened = 4'b0000;
 
-    // ---- BCD carries ----
     repeat (93) eat_pellet;
     check(score_bcd == 24'h004010, "BCD carry through several digits (3080 + 930 = 4010)");
 
-    // ---- death ----
     touch(4'b0001);
     check(state === S_DYING && n_death == 1 && !run, "ghost catches pac-man");
     frames(40);
@@ -208,7 +201,6 @@ module game_fsm_tb;
     repeat (50) eat_pellet;
     check(score_bcd == 24'h004510 && lives == 2'd3, "extra life at 4500 points");
 
-    // ---- level clear ----
     maze_all_clear = 1;
     frames(1);
     maze_all_clear = 0;
@@ -218,7 +210,6 @@ module game_fsm_tb;
     check(score_bcd == 24'h004510 && lives == 2'd3, "score and lives carry over");
     frames(READY);
 
-    // ---- game over ----
     touch(4'b0010);
     frames(DEATH);
     frames(READY);
@@ -232,7 +223,6 @@ module game_fsm_tb;
     frames(GAMEOVER);
     check(state === S_ATTRACT, "game over times out to attract");
 
-    // ---- new game from game over ----
     start_game;
     touch(4'b0001);
     frames(DEATH);

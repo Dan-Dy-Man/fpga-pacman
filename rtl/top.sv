@@ -1,4 +1,4 @@
-// merged top.sv with full integration: video + movement + game_fsm + hud + sound + input
+// Top level: clocks, NES input, sound, game logic and video
 module top (
     output logic       vga_hsync,
     output logic       vga_vsync,
@@ -10,7 +10,7 @@ module top (
     output logic       audio_r
 );
 
-  // clocks used
+  // Clocks
   logic clk48;
   SB_HFOSC #(
       .CLKHF_DIV("0b00")
@@ -28,7 +28,7 @@ module top (
       .rst    (pix_rst)
   );
 
-  // Controller + boot guard
+  // NES controller with boot lockout
   logic [7:0] nes_raw, nes_btn;
 
   nes_controller u_nes (
@@ -39,71 +39,166 @@ module top (
       .btn      (nes_raw)
   );
 
-  // ignore the pad for the first ~2.7 ms so nothing sees a phantom start press
   logic [17:0] boot_cnt;
-  initial boot_cnt = '0;
-  always_ff @(posedge clk48) if (!boot_cnt[17]) boot_cnt <= boot_cnt + 18'd1;
-  assign nes_btn = boot_cnt[17] ? nes_raw : 8'h00;
+  logic        nes_any;
+  initial begin
+    boot_cnt = '0;
+    nes_btn  = 8'h00;
+    nes_any  = 1'b0;
+  end
+  always_ff @(posedge clk48) begin
+    if (!boot_cnt[17]) boot_cnt <= boot_cnt + 18'd1;
+    nes_btn <= boot_cnt[17] ? nes_raw : 8'h00;
+    nes_any <= boot_cnt[17] && (|nes_raw);
+  end
 
-  // sycronization of events (clk_pix -> clk48)
-  logic fsm_ev_death, fsm_ev_eat_ghost, fsm_ev_win;
-  logic fsm_fright, fsm_start_screen;
-  logic ev_death_sig, ev_eat_ghost_sig, ev_win_sig;
-  logic power_pellet_sig, start_screen_sig;
+  // Game events and modes from clk_pix to clk48
+  logic ev_death_tog_pix, ev_eat_tog_pix, ev_win_tog_pix;
+  logic fsm_fright, fsm_start_screen, fright_cdc, start_scr_cdc;
 
-  pulse_cross u_x_death (
-      .clk_src  (clk_pix),
-      .pulse_src(fsm_ev_death),
-      .clk_dst  (clk48),
-      .pulse_dst(ev_death_sig)
-  );
-  pulse_cross u_x_eat (
-      .clk_src  (clk_pix),
-      .pulse_src(fsm_ev_eat_ghost),
-      .clk_dst  (clk48),
-      .pulse_dst(ev_eat_ghost_sig)
-  );
-  pulse_cross u_x_win (
-      .clk_src  (clk_pix),
-      .pulse_src(fsm_ev_win),
-      .clk_dst  (clk48),
-      .pulse_dst(ev_win_sig)
-  );
+  logic [2:0] death_sync_48, eat_sync_48, win_sync_48;
+  logic [1:0] fright_sync_48, start_scr_sync_48;
+  initial begin
+    death_sync_48     = 3'b000;
+    eat_sync_48       = 3'b000;
+    win_sync_48       = 3'b000;
+    fright_sync_48    = 2'b00;
+    start_scr_sync_48 = 2'b11;
+  end
+  always_ff @(posedge clk48) begin
+    death_sync_48     <= {death_sync_48[1:0], ev_death_tog_pix};
+    eat_sync_48       <= {eat_sync_48[1:0], ev_eat_tog_pix};
+    win_sync_48       <= {win_sync_48[1:0], ev_win_tog_pix};
+    fright_sync_48    <= {fright_sync_48[0], fright_cdc};
+    start_scr_sync_48 <= {start_scr_sync_48[0], start_scr_cdc};
+  end
+
+  logic ev_death_sig, ev_eat_ghost_sig, ev_win_sig, power_pellet_sig, start_screen_sig;
+  initial begin
+    ev_death_sig     = 1'b0;
+    ev_eat_ghost_sig = 1'b0;
+    ev_win_sig       = 1'b0;
+  end
+  always_ff @(posedge clk48) begin
+    ev_death_sig     <= death_sync_48[1] ^ death_sync_48[0];
+    ev_eat_ghost_sig <= eat_sync_48[1] ^ eat_sync_48[0];
+    ev_win_sig       <= win_sync_48[1] ^ win_sync_48[0];
+  end
+  assign power_pellet_sig = fright_sync_48[1];
+  assign start_screen_sig = start_scr_sync_48[1];
+
+  // Secret mode code on the start screen: Up Up Down Down Left Right Left Right A B
+  logic [7:0] nes_prev, nes_rise;
+  logic [3:0] konami_idx;
+  logic rise_any, rise_sel, rise_up, rise_dn, rise_lt, rise_rt, rise_a, rise_b;
+  logic [5:0] konami_exp;
+  logic konami_hit, konami_last, secret_mode, kill_btn_48;
+
+  function automatic [5:0] konami_key(input [3:0] idx);
+    case (idx)
+      4'd0, 4'd1: konami_key = 6'b000001;
+      4'd2, 4'd3: konami_key = 6'b000010;
+      4'd4, 4'd6: konami_key = 6'b000100;
+      4'd5, 4'd7: konami_key = 6'b001000;
+      4'd8:       konami_key = 6'b010000;
+      default:    konami_key = 6'b100000;
+    endcase
+  endfunction
+
+  assign nes_rise   = nes_btn & ~nes_prev;
+  assign konami_hit = |(konami_exp &{rise_b, rise_a, rise_rt, rise_lt, rise_dn, rise_up});
+
+  initial begin
+    nes_prev    = 8'h00;
+    rise_any    = 1'b0;
+    rise_sel    = 1'b0;
+    rise_up     = 1'b0;
+    rise_dn     = 1'b0;
+    rise_lt     = 1'b0;
+    rise_rt     = 1'b0;
+    rise_a      = 1'b0;
+    rise_b      = 1'b0;
+    konami_idx  = 4'd0;
+    konami_exp  = 6'b000001;
+    konami_last = 1'b0;
+    secret_mode = 1'b0;
+    kill_btn_48 = 1'b0;
+  end
+  always_ff @(posedge clk48) begin
+    nes_prev <= nes_btn;
+    rise_any <= |nes_rise;
+    rise_sel <= nes_rise[5];
+    rise_up  <= (nes_rise == 8'h08);
+    rise_dn  <= (nes_rise == 8'h04);
+    rise_lt  <= (nes_rise == 8'h02);
+    rise_rt  <= (nes_rise == 8'h01);
+    rise_a   <= (nes_rise == 8'h80);
+    rise_b   <= (nes_rise == 8'h40);
+
+    if (!nes_btn[5]) kill_btn_48 <= 1'b0;
+    else if (rise_sel && !secret_mode) kill_btn_48 <= 1'b1;
+
+    if (secret_mode && rise_sel) begin
+      secret_mode <= 1'b0;
+      konami_idx  <= 4'd0;
+      konami_exp  <= 6'b000001;
+      konami_last <= 1'b0;
+    end else if (!start_screen_sig) begin
+      konami_idx  <= 4'd0;
+      konami_exp  <= 6'b000001;
+      konami_last <= 1'b0;
+    end else if (rise_any) begin
+      if (konami_hit && konami_last) begin
+        secret_mode <= ~secret_mode;
+        konami_idx  <= 4'd0;
+        konami_exp  <= 6'b000001;
+        konami_last <= 1'b0;
+      end else if (konami_hit) begin
+        konami_idx  <= konami_idx + 4'd1;
+        konami_exp  <= konami_key(konami_idx + 4'd1);
+        konami_last <= (konami_idx == 4'd8);
+      end else if (rise_up) begin
+        konami_idx  <= 4'd1;
+        konami_exp  <= 6'b000001;
+        konami_last <= 1'b0;
+      end else begin
+        konami_idx  <= 4'd0;
+        konami_exp  <= 6'b000001;
+        konami_last <= 1'b0;
+      end
+    end
+  end
+
+  logic secret_mode_pix, kill_btn_pix;
   cdc_sync #(
-      .W(1)
-  ) u_s_fright (
-      .clk(clk48),
-      .d  (fsm_fright),
-      .q  (power_pellet_sig)
-  );
-  cdc_sync #(
-      .W(1)
-  ) u_s_start_scr (
-      .clk(clk48),
-      .d  (fsm_start_screen),
-      .q  (start_screen_sig)
+      .W(2)
+  ) u_sync_secret (
+      .clk(clk_pix),
+      .d  ({kill_btn_48, secret_mode}),
+      .q  ({kill_btn_pix, secret_mode_pix})
   );
 
-  // sound
+  // Sound
   logic [19:0] snd_freq;
   logic [ 3:0] snd_vol;
-  logic game_go, snd_busy, intro_done;
+  logic game_go, intro_done, snd_busy;
 
   sound_seq u_snd (
       .clk         (clk48),
       .btn         (nes_btn),
+      .btn_any     (nes_any),
       .ev_death    (ev_death_sig),
       .ev_eat_ghost(ev_eat_ghost_sig),
       .ev_win      (ev_win_sig),
       .power_pellet(power_pellet_sig),
       .start_screen(start_screen_sig),
+      .disco_music (secret_mode),
       .freq_word   (snd_freq),
       .volume      (snd_vol),
       .game_go     (game_go),
       .busy        (snd_busy)
   );
 
-  // start jingle finished -> game_fsm leaves READY
   pulse_cross u_x_go (
       .clk_src  (clk48),
       .pulse_src(game_go),
@@ -125,7 +220,8 @@ module top (
   logic [7:0] vol_x15, dc_offset, sample8;
   assign vol_x15   = {snd_vol, 4'd0} - {4'd0, snd_vol};
   assign dc_offset = {1'b0, vol_x15[7:1]};
-  assign sample8   = 8'd128 + v0 - dc_offset;
+  initial sample8 = 8'd128;
+  always_ff @(posedge clk48) sample8 <= 8'd128 + v0 - dc_offset;
 
   pwm_dac #(
       .W(8)
@@ -138,14 +234,14 @@ module top (
   assign audio_l = audio_pwm;
   assign audio_r = audio_pwm;
 
-  // sycronization to clk_pix
+  // Buttons to clk_pix
   logic [7:0] nes_btn_pix;
   logic [1:0] dir_req_pix;
   logic       dir_valid_pix;
 
   cdc_sync #(
       .W(8)
-  ) u_s_btn (
+  ) u_sync_btn (
       .clk(clk_pix),
       .d  (nes_btn),
       .q  (nes_btn_pix)
@@ -161,10 +257,10 @@ module top (
       .dir_valid(dir_valid_pix)
   );
 
-  // map
+  // Maze port arbiter
   logic [4:0] maze_tile_x;
   logic [5:0] maze_tile_y;
-  logic [7:0] maze_tile_idx, video_tile_idx;
+  logic [7:0] maze_tile_idx;
 
   logic [4:0] mq_req, mq_gnt;
   logic [4:0][4:0] mq_x, mq_y;
@@ -238,6 +334,7 @@ module top (
     end
   end
 
+  // Maze
   logic maze_q_wall, maze_q_door, maze_q_pellet, maze_q_power;
   logic pac_eat_en, pac_eat_power;
   logic [4:0] pac_eat_x, pac_eat_y;
@@ -258,19 +355,20 @@ module top (
       .clear_en    (pac_eat_en),
       .clear_x     (pac_eat_x),
       .clear_y     (pac_eat_y),
-      .restore     (fsm_refill),
+      .restore     (refill_r),
       .busy        (maze_busy),
       .pellets_left(),
       .all_clear   (maze_all_clear)
   );
 
-  // sprites (not the drink)
+  // Pac-Man
   logic frame_start;
   logic fsm_run, fsm_reset_pos, fsm_flash;
   logic [2:0] fsm_state;
   logic [1:0] fsm_death_frame, fsm_lives;
   logic [23:0] fsm_score_bcd;
   logic fsm_show_ready, fsm_show_game_over;
+  logic fsm_ev_death, fsm_ev_eat_ghost, fsm_ev_win;
 
   logic game_en, reload_pos;
   logic [3:0] ghost_go_out;
@@ -279,7 +377,8 @@ module top (
   logic [1:0] pac_dir;
   logic       pac_moving;
 
-  assign game_en = fsm_run && !maze_busy && !pix_rst;
+  initial game_en = 1'b0;
+  always_ff @(posedge clk_pix) game_en <= fsm_run && !maze_busy && !pix_rst;
 
   movement #(
       .START_X  (5'd13),
@@ -316,6 +415,7 @@ module top (
       .open_mask()
   );
 
+  // Ghosts
   logic [3:0][7:0] g_x, g_y;
   logic [3:0][4:0] g_tx, g_ty;
   logic [3:0][1:0] g_dir, g_mode;
@@ -333,7 +433,7 @@ module top (
           .en        (game_en),
           .load      (reload_pos),
           .go_out    (ghost_go_out[gi]),
-          .frightened(fsm_fright),
+          .frightened(fsm_fright || secret_mode_pix),
           .scatter   (1'b0),
           .pac_x_px  (pac_x),
           .pac_y_px  (pac_y),
@@ -361,16 +461,17 @@ module top (
     end
   endgenerate
 
-  // game fsm (Joey)
+  // Game state machine
   game_fsm u_fsm (
       .clk            (clk_pix),
       .frame_tick     (frame_start),
       .btn_start      (nes_btn_pix[4]),
+      .btn_reset      (kill_btn_pix),
       .intro_done     (intro_done),
       .ate_pellet     (pac_eat_en && !pac_eat_power),
       .ate_power      (pac_eat_en && pac_eat_power),
       .ate_cherry     (1'b0),
-      .ghost_touch    (g_hit),
+      .ghost_touch    (secret_mode_pix ? 4'b0000 : g_hit),
       .ghost_eaten_in (g_eaten),
       .all_clear      (maze_all_clear && !maze_busy),
       .state          (fsm_state),
@@ -393,7 +494,70 @@ module top (
       .ev_win         (fsm_ev_win)
   );
 
-  // HUD overlay (Joey)
+  // Reload handshake, ghost release timer and event toggles
+  logic refill_r, reset_pos_r;
+  initial begin
+    refill_r      = 1'b0;
+    reset_pos_r   = 1'b0;
+    fright_cdc    = 1'b0;
+    start_scr_cdc = 1'b1;
+  end
+  always_ff @(posedge clk_pix) begin
+    refill_r      <= fsm_refill;
+    reset_pos_r   <= fsm_reset_pos;
+    fright_cdc    <= fsm_fright;
+    start_scr_cdc <= fsm_start_screen;
+  end
+
+  logic [9:0] release_frames;
+  logic [7:0] fcount;
+  logic       pending_reload;
+
+  initial begin
+    release_frames   = 10'd0;
+    fcount           = 8'd0;
+    ev_death_tog_pix = 1'b0;
+    ev_eat_tog_pix   = 1'b0;
+    ev_win_tog_pix   = 1'b0;
+    reload_pos       = 1'b0;
+    pending_reload   = 1'b0;
+    ghost_go_out     = 4'b0000;
+  end
+
+  always_ff @(posedge clk_pix) begin
+    reload_pos   <= 1'b0;
+    ghost_go_out <= 4'b0000;
+
+    if (pix_rst) begin
+      release_frames <= 10'd0;
+      fcount         <= 8'd0;
+      pending_reload <= 1'b1;
+    end else begin
+      if (reset_pos_r) pending_reload <= 1'b1;
+      else if (pending_reload && !maze_busy && !refill_r) begin
+        reload_pos     <= 1'b1;
+        pending_reload <= 1'b0;
+      end
+
+      if (fsm_ev_death) ev_death_tog_pix <= ~ev_death_tog_pix;
+      if (fsm_ev_eat_ghost) ev_eat_tog_pix <= ~ev_eat_tog_pix;
+      if (fsm_ev_win) ev_win_tog_pix <= ~ev_win_tog_pix;
+
+      if (!fsm_run) begin
+        release_frames <= 10'd0;
+      end else if (frame_start) begin
+        if (release_frames < 10'd600) release_frames <= release_frames + 10'd1;
+        if (release_frames == 10'd60) ghost_go_out[1] <= 1'b1;
+        if (release_frames == 10'd180) ghost_go_out[2] <= 1'b1;
+        if (release_frames == 10'd300) ghost_go_out[3] <= 1'b1;
+      end
+
+      if (frame_start) fcount <= fcount + 8'd1;
+    end
+  end
+
+  // HUD
+  logic [7:0] video_tile_idx;
   hud u_hud (
       .clk             (clk_pix),
       .tile_x          (maze_tile_x),
@@ -407,72 +571,44 @@ module top (
       .show_press_start(fsm_state == 3'd0)
   );
 
-  // reload handshake and ghost release timer
-  logic [9:0] release_frames;
-  logic [7:0] fcount;
-  logic       pending_reload;
-
-  initial begin
-    release_frames = 10'd0;
-    fcount         = 8'd0;
-    reload_pos     = 1'b0;
-    pending_reload = 1'b0;
-    ghost_go_out   = 4'b0000;
-  end
-
-  always_ff @(posedge clk_pix) begin
-    reload_pos   <= 1'b0;
-    ghost_go_out <= 4'b0000;
-
-    if (pix_rst) begin
-      release_frames <= 10'd0;
-      fcount         <= 8'd0;
-      pending_reload <= 1'b1;
-    end else begin
-      if (fsm_reset_pos) pending_reload <= 1'b1;
-      else if (pending_reload && !maze_busy && !fsm_refill) begin
-        reload_pos     <= 1'b1;
-        pending_reload <= 1'b0;
-      end
-
-      if (!fsm_run) begin
-        release_frames <= 10'd0;
-      end else if (frame_start) begin
-        if (release_frames < 10'd600) release_frames <= release_frames + 10'd1;
-        if (release_frames == 10'd60) ghost_go_out[1] <= 1'b1;  // Pinky
-        if (release_frames == 10'd180) ghost_go_out[2] <= 1'b1;  // Inky
-        if (release_frames == 10'd300) ghost_go_out[3] <= 1'b1;  // Clyde
-      end
-
-      if (frame_start) fcount <= fcount + 8'd1;
-    end
-  end
-
-  // the wiring of the sprites
+  // Sprites
   function automatic [2:0] dir_to_orient(input [1:0] d);
     case (d)
-      2'd0:    dir_to_orient = 3'b101;  // up
-      2'd1:    dir_to_orient = 3'b100;  // down
-      2'd2:    dir_to_orient = 3'b001;  // left
-      default: dir_to_orient = 3'b000;  // right
+      2'd0:    dir_to_orient = 3'b101;
+      2'd1:    dir_to_orient = 3'b100;
+      2'd2:    dir_to_orient = 3'b001;
+      default: dir_to_orient = 3'b000;
     endcase
   endfunction
 
   function automatic [5:0] dir_to_eyes(input [1:0] d);
     case (d)
-      2'd0:    dir_to_eyes = 6'h1B;  // up
-      2'd1:    dir_to_eyes = 6'h1C;  // down
-      2'd2:    dir_to_eyes = 6'h1A;  // left
-      default: dir_to_eyes = 6'h19;  // right
+      2'd0:    dir_to_eyes = 6'h1B;
+      2'd1:    dir_to_eyes = 6'h1C;
+      2'd2:    dir_to_eyes = 6'h1A;
+      default: dir_to_eyes = 6'h19;
     endcase
   endfunction
 
   function automatic [2:0] ghost_color(input [1:0] id);
     case (id)
-      2'd0:    ghost_color = 3'b100;  // Blinky
-      2'd1:    ghost_color = 3'b101;  // Pinky
-      2'd2:    ghost_color = 3'b011;  // Inky
-      default: ghost_color = 3'b010;  // Clyde
+      2'd0:    ghost_color = 3'b100;
+      2'd1:    ghost_color = 3'b101;
+      2'd2:    ghost_color = 3'b011;
+      default: ghost_color = 3'b010;
+    endcase
+  endfunction
+
+  function automatic [2:0] rainbow_rgb(input [2:0] idx);
+    case (idx)
+      3'd0:    rainbow_rgb = 3'b100;
+      3'd1:    rainbow_rgb = 3'b110;
+      3'd2:    rainbow_rgb = 3'b010;
+      3'd3:    rainbow_rgb = 3'b011;
+      3'd4:    rainbow_rgb = 3'b001;
+      3'd5:    rainbow_rgb = 3'b101;
+      3'd6:    rainbow_rgb = 3'b111;
+      default: rainbow_rgb = 3'b011;
     endcase
   endfunction
 
@@ -483,7 +619,9 @@ module top (
   logic [4:0][2:0] spr_orient, spr_rgb;
   logic [2:0] wall_rgb;
 
-  assign wall_rgb = (fsm_state == 3'd4 && fcount[3]) ? 3'b111 : 3'b001;
+  assign wall_rgb = (fsm_state == 3'd4 && fcount[3]) ? 3'b111 : secret_mode_pix ? rainbow_rgb(
+      fcount[5:3]
+  ) : 3'b001;
 
   integer i;
   always_ff @(posedge clk_pix) begin
@@ -497,14 +635,13 @@ module top (
       spr_eyes_en   <= '0;
       spr_eyes_tile <= '0;
     end else if (frame_start) begin
-      if (fsm_state == 3'd5) spr_en <= 5'b00000;  // GAME OVER: hide sprites
-      else if (fsm_state == 3'd3) spr_en <= 5'b00001;  // DYING: Pac-Man only
+      if (fsm_state == 3'd5) spr_en <= 5'b00000;
+      else if (fsm_state == 3'd3) spr_en <= 5'b00001;
       else spr_en <= 5'b11111;
 
-      // Pac Man
       spr_x[0]         <= pac_x;
       spr_y[0]         <= {1'b0, pac_y} + 9'd24;
-      spr_rgb[0]       <= 3'b110;  // yellow
+      spr_rgb[0]       <= secret_mode_pix ? rainbow_rgb(fcount[4:2]) : 3'b110;
       spr_eyes_en[0]   <= 1'b0;
       spr_eyes_tile[0] <= 6'h00;
 
@@ -523,7 +660,6 @@ module top (
         end
       end
 
-      // Ghosts
       for (i = 0; i < 4; i = i + 1) begin
         spr_x[i+1]         <= g_x[i];
         spr_y[i+1]         <= {1'b0, g_y[i]} + 9'd24;
@@ -535,8 +671,10 @@ module top (
           spr_rgb[i+1]     <= 3'b111;
           spr_eyes_en[i+1] <= 1'b0;
         end else if (g_mode[i] == 2'd1) begin
-          spr_tile[i+1]    <= fcount[2] ? 6'h18 : 6'h17;
-          spr_rgb[i+1]     <= (fsm_flash && fcount[3]) ? 3'b111 : 3'b001;
+          spr_tile[i+1] <= fcount[2] ? 6'h18 : 6'h17;
+          spr_rgb[i+1] <= secret_mode_pix ? rainbow_rgb(
+              fcount[4:2] + i[2:0] + 3'd2
+          ) : ((fsm_flash && fcount[3]) ? 3'b111 : 3'b001);
           spr_eyes_en[i+1] <= 1'b0;
         end else begin
           spr_tile[i+1]    <= fcount[2] ? 6'h16 : 6'h15;
@@ -547,6 +685,7 @@ module top (
     end
   end
 
+  // Video
   video_top u_video (
       .clk_pix      (clk_pix),
       .rst          (pix_rst),
